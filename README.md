@@ -4,6 +4,10 @@
 
 **Home workouts with real-time form guidance from your phone camera. Private by default, bilingual (Arabic RTL / English LTR), installable as a PWA.**
 
+**Try it live: [steven556-maker.github.io/HEALTHMATE](https://steven556-maker.github.io/HEALTHMATE/)**
+
+<div align="center">
+
 [![CI](https://github.com/steven556-maker/HEALTHMATE/actions/workflows/ci.yml/badge.svg)](https://github.com/steven556-maker/HEALTHMATE/actions/workflows/ci.yml)
 [![Deploy](https://github.com/steven556-maker/HEALTHMATE/actions/workflows/deploy.yml/badge.svg)](https://github.com/steven556-maker/HEALTHMATE/actions/workflows/deploy.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)
@@ -24,13 +28,13 @@
 
 - [Overview](#overview)
 - [Features](#features)
-- [Usage notes](#usage-notes)
 - [Technology stack](#technology-stack)
 - [Architecture](#architecture)
 - [Getting started](#getting-started)
 - [Available scripts](#available-scripts)
 - [Project structure](#project-structure)
 - [Configuration](#configuration)
+- [Optional Supabase setup](#optional-supabase-setup)
 - [Deployment](#deployment)
 - [Privacy and security](#privacy-and-security)
 - [Testing](#testing-and-quality-checks)
@@ -46,24 +50,26 @@
 
 HEALTHMATE helps users follow guided home workouts and monitor their activity. Exercise-pose analysis runs in the browser, while user records are stored locally by default. Optional account and cloud-sync features are available when configured and enabled by the user.
 
+The app is designed for mobile and switches language and text direction (Arabic RTL / English LTR).
+
+> HEALTHMATE is for awareness and tracking only. It is not a substitute for a doctor or physiotherapist and does not provide diagnosis or medication advice.
+
 ## Features
 
-- **Camera-guided workouts:** 7 supported exercises — squat, push-up, plank, lunge, glute bridge, wall sit, and sit-to-stand (30-second chair-stand test).
+- **Camera-guided workouts:** 15 supported exercises in two groups. Bodyweight: squat, push-up, plank, lunge, glute bridge, wall sit, sit-to-stand (30-second chair-stand test), high knees, mountain climbers, and leg raise. Weighted (dumbbell): goblet squat, biceps curl, shoulder press, lateral raise, and Romanian deadlift. Dumbbell arm exercises count each arm separately.
 - **Live exercise feedback:** repetition counting or hold timers, with form checks and plain-language corrections.
+- **Today's plan:** a card that suggests the day's workout from logged sleep, mood, and training, with an in-card check-in.
+- **Food log:** 63 Egyptian and Arabic dishes, each with a published source, plus about 2,600 generic foods from the USDA FoodData Central database. Search handles Arabic spelling; calories are shown as a range with a clear estimate disclaimer. No branded products, restaurants, or alcohol.
 - **Audio coaching:** 20 bundled recorded Arabic cues (MP3), device speech synthesis for English, and a fallback when an audio file is unavailable. A shared queue prevents overlapping prompts; a global mute control is provided.
 - **Progress tracking:** weekly activity dashboard and sleep, stress, and mood check-ins.
 - **Rules-based coaching:** suggestions include the reason behind each recommendation.
-- **Medication organiser:** local-only stock and adherence tracking. It does not recommend medication or doses.
+- **Medication organiser:** local-only stock and adherence tracking. It does not recommend medication or doses. Optional Web Push medication reminders are available (see Known limitations).
 - **Arabic and English:** right-to-left Arabic and left-to-right English layouts, with matching translation keys checked by a test.
-- **Installable PWA:** offline-capable generated service worker, light and dark themes, and optional Web Push reminders.
+- **Installable PWA:** offline-capable generated service worker, light and dark themes.
 - **Optional cloud account and sync:** Supabase Auth and Postgres with Row Level Security, explicit consent before upload, and per-item merging across devices (a `version` column prevents silent overwrites).
 - **Optional AI assistant:** Cloudflare Worker proxy with Gemini model failover, then Groq, then a static FAQ fallback. Requires sign-in. Serious-symptom messages direct users toward urgent care.
 
----
-
-## Usage notes
-
-The app is designed for mobile and switches language and text direction (Arabic RTL / English LTR). For the most reliable pose tracking, film exercises from a side-on angle with the full movement visible.
+**Camera tips:** most exercises track best filmed side-on with the full movement visible. Biceps curl, shoulder press, and lateral raise accept any camera angle, so they also work from the front; keep both arms visible so each arm is counted.
 
 ---
 
@@ -106,8 +112,7 @@ Deployment: GitHub Pages at /HEALTHMATE/
 - TypeScript checking uses `tsc --noEmit`; it does not emit build files.
 - The core camera and exercise pipeline is implemented in vanilla TypeScript. React is used for isolated UI areas such as charts, navigation, and the progress dashboard.
 - The service worker is generated by `vite-plugin-pwa` and loads `web/notify-sw.js`.
-- Cross-device sync merges records by `id`, `updatedAt`, and tombstones in `src/core/merge.ts`.
-- Sync is merge-based, not overwrite: records merge by `id`, `updatedAt` and tombstones, and the database uses a `version` column for compare-and-set.
+- Sync is merge-based, not overwrite: records merge by `id`, `updatedAt` and tombstones (`src/core/merge.ts`), and the database uses a `version` column for compare-and-set.
 - Assistant resilience: quota errors (429/404) skip to the next model instantly; transient errors (5xx, timeout, network) retry in up to 3 rounds; the UI retries silently before showing a built-in reply.
 - MediaPipe assets are self-hosted in `web/vendor`. If they are unavailable, the application falls back to the matching CDN version (0.10.14).
 
@@ -120,7 +125,7 @@ Deployment: GitHub Pages at /HEALTHMATE/
 - Node.js 22 (the version used in CI) and npm
 - A browser with camera access
 
-Camera access requires `localhost` during development or HTTPS when deployed.
+Camera access requires `localhost` during development or HTTPS when deployed. Opening the dev server from a phone over plain HTTP (the network IP it prints) will not give camera access; use HTTPS.
 
 ### Install dependencies
 
@@ -159,8 +164,8 @@ http://localhost:4173/HEALTHMATE/
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start the Vite development server (runs the vendor preparation step first) |
-| `npm run serve` | Run the local serving script |
+| `npm run dev` | Start the Vite development server on all network interfaces (runs the vendor preparation step first) |
+| `npm run serve` | Alias for `npm run dev`; same Vite development server |
 | `npm run build` | Type-check and build the application into `dist/` |
 | `npm run preview` | Preview the production build |
 | `npm run typecheck` | Run TypeScript checking with `tsc --noEmit` |
@@ -169,7 +174,7 @@ http://localhost:4173/HEALTHMATE/
 | `npm run test:e2e` | Run Playwright end-to-end tests (`test:e2e:headed` for a visible browser) |
 | `npm run vendor` | Copy MediaPipe WASM files to `web/vendor` and fetch the model |
 | `npm run check:env` | Validate environment configuration before a cloud-enabled build |
-| `npm run dev:worker` | Run the Cloudflare Worker locally on port 8787 |
+| `npm run dev:worker` | Run the Cloudflare Worker locally on port 8787 (copy `worker/.dev.vars.example` to `worker/.dev.vars` first; run it next to `npm run dev`) |
 
 ---
 
@@ -182,6 +187,7 @@ http://localhost:4173/HEALTHMATE/
 │   │                  analytics, merge/sync, medications, backup
 │   ├── app/           UI modules, storage, audio, i18n, assistant, cloud sync, push
 │   ├── components/ui/ React islands (progress dashboard, sign-in)
+│   ├── data/          food data: generated USDA food table
 │   ├── locales/       ar.json, en.json
 │   └── styles/
 ├── web/               static assets: audio cues, images, icons, manifest, notify-sw.js, styles
@@ -217,15 +223,11 @@ Cloud features are optional. To configure them, copy `.env.example` to `.env` an
 | `RATE_KV` | KV namespace for the per-user daily quota |
 | `VAPID_PRIVATE_JWK` | Optional Web Push private key |
 
-### Server-side secrets
-
 Configure provider secrets on the Worker using Wrangler, for example:
 
 ```bash
 wrangler secret put GEMINI_API_KEY
 ```
-
-For local Worker development, copy `worker/.dev.vars.example` to `worker/.dev.vars`, then run `npm run dev:worker` (port 8787) next to `npm run dev`.
 
 **Never** place provider API keys or a Supabase `service_role` key in client-side code or in `VITE_` variables. Do not commit real secrets to the repository.
 
@@ -233,14 +235,7 @@ For local Worker development, copy `worker/.dev.vars.example` to `worker/.dev.va
 
 ## Optional Supabase setup
 
-1. Create a Supabase project.
-2. Run `supabase/schema.sql` in the Supabase SQL Editor.
-3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in your environment.
-4. Under Authentication > URL Configuration, set the Site URL to your deployed URL and add it to Redirect URLs, then run `npm run check:env`.
-
-Full steps, including Google sign-in: [`docs/verify-cloud-and-assistant.md`](docs/verify-cloud-and-assistant.md).
-
-Cloud sync is not enabled merely by adding configuration: users must sign in and provide consent before their data is uploaded.
+Cloud sync is not enabled merely by adding configuration: users must sign in and provide consent before their data is uploaded. The full setup steps — creating the project, running `supabase/schema.sql`, and configuring Auth URLs — are in [`docs/verify-cloud-and-assistant.md`](docs/verify-cloud-and-assistant.md).
 
 ---
 
@@ -255,17 +250,11 @@ Cloud sync is not enabled merely by adding configuration: users must sign in and
 
 ### Optional Cloudflare Worker
 
-1. Create a KV namespace named `RATE_KV`.
-2. Configure the required Cloudflare and provider secrets.
-3. Deploy manually, or through CI as described below:
-
 ```bash
 npx wrangler deploy --config worker/wrangler.toml
 ```
 
-To deploy the Worker through CI, set the variables `RATE_KV_NAMESPACE_ID`, `CLOUDFLARE_ACCOUNT_ID` and `DEPLOY_WORKER=true`, and the secrets `CLOUDFLARE_API_TOKEN` and `GEMINI_API_KEY`. After the first deploy, set `VITE_ASSISTANT_URL` to the Worker URL and rebuild Pages. Pull request previews are described in [`docs/preview-deployment.md`](docs/preview-deployment.md).
-
-For deployment checks and verification steps, see [`docs/verify-cloud-and-assistant.md`](docs/verify-cloud-and-assistant.md).
+The Worker needs a KV namespace named `RATE_KV` and the secrets listed under [Configuration](#configuration). CI deployment variables, pull request previews, and verification steps are documented in [`docs/preview-deployment.md`](docs/preview-deployment.md) and [`docs/verify-cloud-and-assistant.md`](docs/verify-cloud-and-assistant.md).
 
 ---
 
@@ -281,7 +270,7 @@ For deployment checks and verification steps, see [`docs/verify-cloud-and-assist
 - **Database:** Row Level Security applies to every operation, `anon` has no access, and rows are capped at 2 MB.
 - **Account deletion:** the in-app “delete my account and data” action removes cloud data. Signing out alone does not delete it.
 
-Review the deployed configuration and privacy notices before using the application with real user data.
+Review the deployed configuration and this section before using the application with real user data.
 
 ---
 
@@ -310,11 +299,12 @@ End-to-end tests target the deployed site by default. Set `HEALTHMATE_BASE_URL` 
 
 ## Known limitations
 
+- Repetition counting and form checks are heuristic rules over estimated joint angles. Accuracy depends on camera angle, lighting, and how much of the body is visible, so counts can be off in poor conditions. Exercise-pose accuracy has not been clinically validated.
+- All exercises except biceps curl, shoulder press, and lateral raise need a side-on camera view; those three accept any camera angle. If one arm blocks the other, per-arm counts can drift.
 - Web Push medication reminders are implemented in the Worker but are disabled in the default GitHub Pages build; they require VAPID keys.
-- Bundled recorded voice cues are Arabic only. Other cases use the device's speech synthesis. Some devices may not provide an Arabic voice, in which case the cue is shown as text.
+- Bundled recorded voice cues are Arabic only and cover a fixed set of lines; anything outside that set uses the device's speech synthesis. Some devices may not provide an Arabic voice, in which case the cue is shown as text.
+- Assistant chat text is processed by external AI providers (Gemini, then Groq) through the Worker. Camera frames never leave the device, but chat messages do.
 - Google sign-in is hidden unless `VITE_GOOGLE_AUTH=true`. The deployed application uses email and password by default.
-- Side-on camera positioning generally provides the best pose-tracking results.
-- Exercise-pose accuracy has not been clinically validated.
 
 ---
 
@@ -329,11 +319,10 @@ Items below are not implemented yet (checked against the current code).
 - [ ] Standalone privacy policy and terms pages
 - [ ] Landing page and a step-by-step user guide in Arabic and English
 - [ ] Documented device test matrix (iPhone and Android, lighting, body sizes, offline)
-- [ ] A `LICENSE` file
 
 ## Contributing
 
-Contributions are welcome.
+Suggestions and pull requests are welcome.
 
 1. Fork the repository and create a branch: `git checkout -b feat/my-change`.
 2. Make your change and keep `src/locales/ar.json` and `en.json` in sync.
@@ -342,9 +331,11 @@ Contributions are welcome.
 
 Do not commit secrets or API keys. Report security issues privately to the maintainer rather than in a public issue.
 
+By contributing, you agree that your contributions are licensed under the MIT License.
+
 ## License
 
-No license file is currently included, so all rights are reserved by default. Add a `LICENSE` file (for example MIT) to define the terms.
+Released under the [MIT License](LICENSE).
 
 ---
 
@@ -354,15 +345,23 @@ No license file is currently included, so all rights are reserved by default. Ad
 
 **HEALTHMATE** تطبيق ويب ثنائي اللغة (عربي RTL / إنجليزي LTR) قابل للتثبيت لمتابعة التمارين المنزلية بكاميرا الهاتف. يعدّ التكرارات ويقيس زمن الثبات ويعطي تصحيحات للوضعية مع تنبيهات صوتية.
 
+**جرّبه من هنا: [steven556-maker.github.io/HEALTHMATE](https://steven556-maker.github.io/HEALTHMATE/)**
+
 ### المميزات
 
-- 7 تمارين بتتبع الكاميرا: سكوات، ضغط، بلانك، لانج، جسر الأرداف، جلوس على الحائط، وقوف من الكرسي.
+- 15 تمرينًا بتتبع الكاميرا على مجموعتين. وزن الجسم: سكوات، ضغط، بلانك، لانج، جسر الأرداف، جلسة الحيطة، الوقوف من الكرسي، رفع الركبة، متسلق الجبال، رفع الأرجل. بالدمبل: سكوات بدمبل، بايسبس، ضغط كتف، رفرفة جانبية، ديدليفت روماني. تمارين الذراع بالدمبل تعد كل ذراع لوحدها.
+- خطة النهارده: كارت يقترح تمرين اليوم حسب النوم والمزاج والتدريب المسجل، مع تسجيل الحالة من داخل الكارت.
+- سجل الأكل: 63 طبقًا مصريًا وعربيًا لكل منها مصدر منشور، بالإضافة إلى حوالي 2600 صنف عام من قاعدة USDA العالمية. البحث يتفهم الإملاء العربي، والسعرات تظهر كنطاق مع توضيح أنها تقدير تقريبي. لا منتجات بماركات ولا مطاعم ولا كحول.
 - تنبيهات صوتية: 20 تسجيلًا عربيًا مرفقًا، وصوت الجهاز للإنجليزية وكاحتياط.
 - تقدم أسبوعي، متابعة النوم والتوتر والمزاج، ومدرب قائم على قواعد يوضح سبب كل اقتراح.
 - منظم أدوية محلي، لا يقترح جرعات أبدًا.
 - مساعد اختياري عبر Cloudflare Worker: Gemini ثم Groq ثم ردود ثابتة.
 - حساب ومزامنة اختياريان عبر Supabase مع سياسات RLS.
 - يعمل كـ PWA ويدعم الوضعين الفاتح والداكن.
+
+### دقة العد
+
+عدّ التكرارات وتصحيح الوضعية قواعد تعمل على زوايا المفاصل المقدّرة من الكاميرا، فالدقة تتأثر بزاوية التصوير والإضاءة وظهور الجسم كاملًا في الكادر. أغلب التمارين تحتاج التصوير من الجنب، أما البايسبس وضغط الكتف والرفرفة الجانبية فتصلح من أي زاوية — مع إبقاء الذراعين ظاهرتين حتى تُعدّ كل ذراع بشكل صحيح. الدقة لم تُختبر طبيًا.
 
 ### التشغيل محليًا
 
@@ -375,17 +374,13 @@ npm run dev
 
 ### إعداد Supabase (اختياري)
 
-1. أنشئ مشروعًا في Supabase وشغّل `supabase/schema.sql` في SQL Editor.
-2. انسخ `.env.example` إلى `.env` وضع `VITE_SUPABASE_URL` و`VITE_SUPABASE_ANON_KEY`.
-3. اضبط Site URL وRedirect URLs من إعدادات Authentication.
-4. شغّل `npm run check:env` ثم أعد تشغيل التطبيق.
-
-لا تضع مفتاح `service_role` في الواجهة. التفاصيل الكاملة في `docs/verify-cloud-and-assistant.md`.
+الخطوات الكاملة في `docs/verify-cloud-and-assistant.md`. لا تضع مفتاح `service_role` في الواجهة. المزامنة لا تبدأ إلا بعد تسجيل الدخول والموافقة.
 
 ### الخصوصية
 
 - تحليل الحركة يتم داخل المتصفح، ولا تُرفع صور الكاميرا أو الفيديو أبدًا.
 - السجلات تبقى على جهازك افتراضيًا، ولا تُرفع إلا بعد تسجيل الدخول والموافقة على المزامنة.
+- نص محادثة المساعد يُعالج عبر مزودي ذكاء اصطناعي خارجيين (Gemini ثم Groq) عن طريق الـ Worker.
 - مفاتيح المزوّد (Gemini وGroq) محفوظة كأسرار في الـ Worker فقط.
 - زر «احذف حسابي وبياناتي» يحذف الحساب وبياناته من السحابة.
 
