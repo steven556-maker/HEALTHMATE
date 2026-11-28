@@ -6,6 +6,12 @@
 
 **Try it live: [steven556-maker.github.io/HEALTHMATE](https://steven556-maker.github.io/HEALTHMATE/)**
 
+<p align="center">
+  <img src="docs/screenshots/main.jpeg" alt="Home screen with the Today's plan card suggesting a squat workout" width="240">
+  <img src="docs/screenshots/train.jpeg" alt="Exercise picker with push-up, plank, lunge and glute bridge cards" width="240">
+  <img src="docs/screenshots/food.jpeg" alt="Food log with koshari selected and its calorie range estimate" width="240">
+</p>
+
 <div align="center">
 
 [![CI](https://github.com/steven556-maker/HEALTHMATE/actions/workflows/ci.yml/badge.svg)](https://github.com/steven556-maker/HEALTHMATE/actions/workflows/ci.yml)
@@ -59,7 +65,7 @@ The app is designed for mobile and switches language and text direction (Arabic 
 - **Camera-guided workouts:** 15 supported exercises in two groups. Bodyweight: squat, push-up, plank, lunge, glute bridge, wall sit, sit-to-stand (30-second chair-stand test), high knees, mountain climbers, and leg raise. Weighted (dumbbell): goblet squat, biceps curl, shoulder press, lateral raise, and Romanian deadlift. Dumbbell arm exercises count each arm separately.
 - **Live exercise feedback:** repetition counting or hold timers, with form checks and plain-language corrections.
 - **Today's plan:** a card that suggests the day's workout from logged sleep, mood, and training, with an in-card check-in.
-- **Food log:** 63 Egyptian and Arabic dishes, each with a published source, plus about 2,600 generic foods from the USDA FoodData Central database. Search handles Arabic spelling; calories are shown as a range with a clear estimate disclaimer. No branded products, restaurants, or alcohol.
+- **Food log:** 63 Egyptian and Arabic dishes, each with a published source, plus about 2,600 generic foods from the USDA FoodData Central database. Search handles Arabic spelling; calories are shown as a range with a clear estimate disclaimer. No branded products, restaurants, or alcohol. A meal photo can instead suggest the dish and portion: it needs an explicit consent tick, the photo is resized on the device and not stored, and the suggestion is shown for review before it is logged.
 - **Audio coaching:** 20 bundled recorded Arabic cues (MP3), device speech synthesis for English, and a fallback when an audio file is unavailable. A shared queue prevents overlapping prompts; a global mute control is provided.
 - **Progress tracking:** weekly activity dashboard and sleep, stress, and mood check-ins.
 - **Rules-based coaching:** suggestions include the reason behind each recommendation.
@@ -265,6 +271,7 @@ The Worker needs a KV namespace named `RATE_KV` and the secrets listed under [Co
 - **Optional cloud sync:** data is sent to Supabase only after the user signs in and consents to sync.
 - **Excluded from sync:** chat history and camera data are not synced.
 - **Assistant context:** the assistant receives only recent chat messages (the last 20, up to 2000 characters each). A separate consent switch is required before it receives a limited numeric summary (sessions in the last 7 days and today's sleep, stress, and mood). Body weight is not sent.
+- **Meal photos:** a meal photo is sent through the Worker to Google Gemini to identify the dish, only after an explicit consent tick. The photo is resized on the device and is not stored. Workout camera frames never leave the device.
 - **Third-party requests:** depending on enabled features and asset availability, the app may contact Supabase, the assistant Worker, Google Fonts, and the MediaPipe CDN fallback.
 - **Worker protection:** the Worker requires a valid signed-in user and applies per-IP and per-user daily limits.
 - **Database:** Row Level Security applies to every operation, `anon` has no access, and rows are capped at 2 MB.
@@ -303,7 +310,7 @@ End-to-end tests target the deployed site by default. Set `HEALTHMATE_BASE_URL` 
 - All exercises except biceps curl, shoulder press, and lateral raise need a side-on camera view; those three accept any camera angle. If one arm blocks the other, per-arm counts can drift.
 - Web Push medication reminders are implemented in the Worker but are disabled in the default GitHub Pages build; they require VAPID keys.
 - Bundled recorded voice cues are Arabic only and cover a fixed set of lines; anything outside that set uses the device's speech synthesis. Some devices may not provide an Arabic voice, in which case the cue is shown as text.
-- Assistant chat text is processed by external AI providers (Gemini, then Groq) through the Worker. Camera frames never leave the device, but chat messages do.
+- Assistant chat text is processed by external AI providers (Gemini, then Groq) through the Worker. Camera frames never leave the device, but chat messages do, and meal photos are sent to Gemini only after an explicit consent tick and are not stored.
 - Google sign-in is hidden unless `VITE_GOOGLE_AUTH=true`. The deployed application uses email and password by default.
 
 ---
