@@ -34,6 +34,7 @@ import type { Settings, FontSize, Theme } from "./storage.ts";
 import { initVoice, unlockAudio, speak, setMuted, canSpeakCurrentLocale, playRecordedCue } from "./voice.ts";
 import { applyLocale, getLocale, t } from "./i18n.ts";
 import { initRoutine } from "./routine.ts";
+import { initHealthHub, renderHealth } from "./health-hub.ts";
 import { initDailyPlan } from "./daily-plan.ts";
 
 // MediaPipe
@@ -121,8 +122,8 @@ function initChrome(): void {
   window.addEventListener("healthmate:refresh", () => { settings = store.getSettings(); applySettings(); });
   window.addEventListener("healthmate:navigate", (event) => {
     const tab = (event as CustomEvent<string>).detail;
-    if (["workout", "progress", "food", "medications", "assistant"].includes(tab)) {
-      showTab(tab as "workout" | "progress" | "food" | "medications" | "assistant");
+    if (["workout", "progress", "food", "medications", "health", "assistant"].includes(tab)) {
+      showTab(tab as "workout" | "progress" | "food" | "medications" | "health" | "assistant");
     }
   });
 }
@@ -138,11 +139,12 @@ async function wipeAllData(): Promise<void> {
   location.reload();
 }
 
-function showTab(tab: "workout" | "progress" | "food" | "medications" | "assistant"): void {
-  for (const name of ["workout", "progress", "food", "medications", "assistant"] as const) $("tab-" + name).hidden = tab !== name;
+function showTab(tab: "workout" | "progress" | "food" | "medications" | "health" | "assistant"): void {
+  for (const name of ["workout", "progress", "food", "medications", "health", "assistant"] as const) $("tab-" + name).hidden = tab !== name;
   if (tab === "progress") renderProgress();
   if (tab === "food") renderFoodCard();
   if (tab === "medications") renderMedications();
+  if (tab === "health") renderHealth();
   if (tab === "workout" && session) endSession(false); // مغادرة الشاشة توقف الكاميرا
 }
 
@@ -876,6 +878,7 @@ initMedications();
 initProfile();
 initAssistant();
 initRoutine();
+initHealthHub();
 // حماية من clickjacking على GitHub Pages (مفيش X-Frame-Options/frame-ancestors هناك): لو الصفحة اتفتحت جوه iframe نخفيها ونطلع منها.
 if (window.top !== window.self) {
   document.documentElement.style.display = "none";
@@ -900,7 +903,7 @@ $("btn-unwell").onclick = reportUnwell;
 $("btn-unwell-close").onclick = () => { $("unwell-overlay").hidden = true; };
 // الـ service worker بيتسجّل من vite-plugin-pwa (registerSW). هنا بس بنستقبل نقر الإشعار.
 const requested = new URLSearchParams(location.search).get("tab");
-if (requested && ["workout", "progress", "food", "medications", "assistant"].includes(requested)) window.dispatchEvent(new CustomEvent("healthmate:navigate", { detail: requested }));
+if (requested && ["workout", "progress", "food", "medications", "health", "assistant"].includes(requested)) window.dispatchEvent(new CustomEvent("healthmate:navigate", { detail: requested }));
 navigator.serviceWorker?.addEventListener("message", (event) => {
   const data = event.data as { type?: string; tab?: string } | undefined;
   if (data?.type === "navigate" && data.tab) window.dispatchEvent(new CustomEvent("healthmate:navigate", { detail: data.tab }));
