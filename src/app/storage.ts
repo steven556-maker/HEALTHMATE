@@ -35,6 +35,7 @@ const K = { sessions: "hm.sessions", checkins: "hm.checkins", settings: "hm.sett
 export const ALL_LOCAL_KEYS = [
   ...Object.values(K), "hm.medications", "hm.routine", "hm.assistant.chat", "hm.assistant.summary-consent",
   "hm.cloud.owner", "hm.cloud.consent", "hm.cloud.lastSync", "hm.med.notified", "hm.push.enabled", "hm.profile", "hm.meals", "hm.food.photo-consent",
+  "hm.habits", "hm.health.section", "hm.med.check-consent", "hm.drugs.cache", "hm.labels.cache", "hm.labs.reports", "hm.firstaid.views",
 ] as const;
 
 function read<T>(key: string, fallback: T): T {
