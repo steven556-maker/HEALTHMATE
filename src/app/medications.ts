@@ -10,6 +10,8 @@ import { notifyLocalDataChanged } from "./cloud-events.ts";
 import { $, setFieldError, showEmptyState, showToast } from "./ui.ts";
 import { enableReminders, reminderState } from "./reminders.ts";
 import { readAllMedications, readMedications } from "./med-store.ts";
+import { mountMedDashboard } from "../components/ui/med-dashboard.tsx";
+import { buildInteractionsPanel } from "./med-interactions.ts";
 
 // واجهة منظم الأدوية. المنطق كله في core/medications.ts (دوال صافية مختبرة).
 //  - الجرعة المجدولة هويتها التاريخ:وقت_الجدول (مش وقت الضغط)، وليها زرّين (تم/فاتت) لكل جرعة.
@@ -35,6 +37,38 @@ function updateMedication(id: string, change: (med: Medication) => Medication): 
 function refresh(): void {
   renderMedications();
   window.dispatchEvent(new Event("healthmate:refresh"));
+}
+
+// لوحة الالتزام وفحص التداخلات بيعيشوا في نفس التبويب تحت قائمة الأدوية.
+// بنعيد بناءهم بس لما الأدوية أو سجل الجرعات يتغيّروا (التحديث كل دقيقة ما يمسحش نتايج الفحص).
+let extrasSignature = "";
+function renderMedExtras(): void {
+  const tab = document.getElementById("tab-medications");
+  if (!tab) return;
+  const signature = readAllMedications()
+    .map((med) => {
+      const logged = Object.values(med.log).filter((status) => status === "taken" || status === "missed").length;
+      return `${med.id}:${med.updatedAt}:${logged}:${med.deleted ? 1 : 0}`;
+    })
+    .join(",");
+  let host = document.getElementById("med-extras");
+  if (!host) {
+    host = document.createElement("div");
+    host.id = "med-extras";
+    host.className = "med-extras";
+    const dash = document.createElement("div");
+    dash.id = "med-dashboard-root";
+    const interactions = document.createElement("div");
+    interactions.id = "med-interactions-root";
+    host.append(dash, interactions);
+    tab.append(host);
+    // اللوحة React island: بترسم مرة واحدة وبتحدّث نفسها من جوّه
+    mountMedDashboard(dash);
+  }
+  if (signature === extrasSignature) return;
+  extrasSignature = signature;
+  const interactions = document.getElementById("med-interactions-root");
+  if (interactions) interactions.replaceChildren(buildInteractionsPanel());
 }
 
 export function medicationSummary(): Record<string, { taken: number; total: number }> {
@@ -107,7 +141,7 @@ function renderMedications(): void {
   const root = $("med-list");
   root.replaceChildren();
   const meds = readMedications();
-  if (!meds.length) { showEmptyState(root, t("noMedications")); return; }
+  if (!meds.length) { showEmptyState(root, t("noMedications")); renderMedExtras(); return; }
   const now = new Date();
 
   // جرعات النهارده: زرّين (تم / فاتت) لكل جرعة مجدولة
@@ -192,6 +226,7 @@ function renderMedications(): void {
     card.append(refill, edit, remove);
     root.append(card);
   }
+  renderMedExtras();
 }
 
 async function shareMedicationLog(): Promise<void> {
