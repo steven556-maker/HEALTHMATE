@@ -5,27 +5,11 @@ import type { Dish } from "../../worker/src/food.ts";
 import { allDishes, POPULAR, searchFoods, usdaToDish } from "../core/food-search.ts";
 import { assistantUrl as ASSISTANT_URL, hasSupabaseConfig } from "./cloud-config.ts";
 import { getLocale } from "./i18n.ts";
-import { showToast } from "./ui.ts";
+import { clearMeals, readMeals, saveMeals, totalSince } from "./meal-store.ts";
+import type { Meal } from "./meal-store.ts";
 
-const KEY = "hm.meals";
 const CONSENT = "hm.food.photo-consent";
-export interface Meal { at: number; dishId: string; grams: number; low: number; high: number; ar?: string; en?: string }
-
-export function readMeals(): Meal[] {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(KEY) || "[]");
-    if (!Array.isArray(v)) return [];
-    return v.filter((m): m is Meal => !!m && typeof m.at === "number" && typeof m.dishId === "string" && typeof m.grams === "number" && typeof m.low === "number" && typeof m.high === "number").slice(-300);
-  } catch { return []; }
-}
-function saveMeals(m: Meal[]): void { try { localStorage.setItem(KEY, JSON.stringify(m.slice(-300))); } catch { showToast("!"); } }
-
-/** مجموع نطاق السعرات لوجبات من وقت معيّن. بيرجّع null لو مفيش وجبات (مفيش صفر مصطنع). */
-export function totalSince(meals: Meal[], since: number): { low: number; high: number; count: number } | null {
-  const rows = meals.filter((m) => m.at >= since);
-  if (!rows.length) return null;
-  return { low: rows.reduce((n, m) => n + m.low, 0), high: rows.reduce((n, m) => n + m.high, 0), count: rows.length };
-}
+export type { Meal } from "./meal-store.ts";
 
 const S = {
   title: ["وجباتي (تقدير تقريبي)", "My meals (rough estimate)"],
@@ -38,7 +22,7 @@ const S = {
   failed: ["التعرف بالصورة مش متاح دلوقتي. اختار يدويًا.", "Photo recognition is unavailable. Pick manually."],
   limit: ["وصلت للحد اليومي للصور. اختار يدويًا.", "Daily photo limit reached. Pick manually."],
   guess: ["اقتراح من الصورة، راجعه وعدّله:", "Suggestion from photo, review and edit:"],
-  estimate: ["تقدير:", "Estimate:"], kcal: ["سعرة", "kcal"], add: ["سجّل الوجبة", "Log meal"],
+  estimate: ["تقدير:", "Estimate:"], totalCaveat: ["المجموع تقريبي زي كل وجبة لوحدها، والمدى بيكبر مع كل وجبة تزوّدها. متعتمدش على رقم اليوم كأنه دقيق.", "The total is an estimate like each meal on its own, and the range widens with every meal you add. Do not read today's number as exact."], kcal: ["سعرة", "kcal"], add: ["سجّل الوجبة", "Log meal"],
   today: ["النهارده", "Today"], todayMeals: ["وجبات النهارده", "Today's meals"], week: ["آخر 7 أيام", "Last 7 days"], none: ["لسه مفيش وجبات مسجلة.", "No meals logged yet."],
   invalid: ["راجع الوزن (20 إلى 1200 جرام).", "Check weight (20 to 1200 g)."], clear: ["مسح سجل الوجبات", "Clear meal log"],
   needConsent: ["علّم على الموافقة الأول عشان تستخدم الصورة.", "Tick the consent box first to use a photo."],
@@ -169,9 +153,11 @@ export function renderFoodCard(): void {
   const meals = readMeals(); const now = Date.now();
   const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
   const totals = el("div", "food-totals");
-  const fmt = (t: { low: number; high: number } | null): string => (t ? (t.low === t.high ? `${t.low}` : `${t.low} - ${t.high}`) + ` ${tx("kcal")}` : "-");
+  const fmt = (t: { low: number; high: number } | null): string => (t ? `\u2248 ${t.low === t.high ? `${t.low}` : `${t.low} - ${t.high}`} ${tx("kcal")}` : "-");
   totals.append(el("p", "", `${tx("today")}: ${fmt(totalSince(meals, startOfDay.getTime()))}`), el("p", "", `${tx("week")}: ${fmt(totalSince(meals, now - 7 * 86400000))}`));
-  if (!meals.length) totals.append(el("p", "hint", tx("none")));
+  // المجموع تقريبي زي كل وجبة لوحده، والقافية جنب الرقم عشان الرقم مياخدش وزن أكبر من حقيقته
+  if (meals.length) totals.append(el("p", "hint food-total-note", tx("totalCaveat")));
+  else totals.append(el("p", "hint", tx("none")));
   const todays = meals.filter((m) => m.at >= startOfDay.getTime()).reverse();
   const mealName = (m: Meal): string => (en() ? m.en ?? m.ar : m.ar ?? m.en) ?? (dishById(m.dishId) ? name(dishById(m.dishId)!) : "-");
   const mealList = el("ul", "food-meals");
@@ -185,7 +171,7 @@ export function renderFoodCard(): void {
   root.append(addBox, photoBox);
   if (meals.length) {
     const clr = el("button", "btn danger", tx("clear")); clr.type = "button";
-    clr.onclick = () => { try { localStorage.removeItem(KEY); } catch { /* تجاهل */ } renderFoodCard(); };
+    clr.onclick = () => { clearMeals(); renderFoodCard(); };
     root.append(clr);
   }
   update();
