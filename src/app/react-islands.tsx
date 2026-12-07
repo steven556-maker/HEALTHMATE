@@ -12,6 +12,14 @@ type Tab = (typeof tabs)[number];
 const tabLabels: Record<Tab, Parameters<typeof t>[0] | null> = {
   workout: "workoutTab", progress: "progressTab", food: "foodTab", medications: "medicationsTab", health: null, assistant: "assistantTab",
 };
+// كلمات التابات لازم تدخل في عمود 60px على شاشة 390px، فبنختار أقصر كلمة معنى
+const navLabel = (tab: Tab): string => {
+  const ar = getLocale() === "ar";
+  if (tab === "medications") return ar ? "الدواء" : "Meds";
+  if (tab === "health") return ar ? "الصحة" : "Health";
+  const key = tabLabels[tab];
+  return key ? t(key) : "";
+};
 const paths = [
   <><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/></>,
   <><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 6-7"/></>,
@@ -37,15 +45,18 @@ function Navigation() {
   }, []);
   return (
     <nav className="healthmate-nav" aria-label="HEALTHMATE">
+      <div className="healthmate-nav-tabs" role="tablist">
       {tabs.map((tab, index) => (
-        <button key={tab} type="button" aria-current={active === tab ? "page" : undefined} onClick={() => {
-          setActive(tab);
-          window.dispatchEvent(new CustomEvent<Tab>("healthmate:navigate", { detail: tab }));
-        }}>
+        <button key={tab} type="button" role="tab" id={`nav-${tab}`} aria-controls={`tab-${tab}`}
+          aria-selected={active === tab} aria-current={active === tab ? "page" : undefined} onClick={() => {
+            setActive(tab);
+            window.dispatchEvent(new CustomEvent<Tab>("healthmate:navigate", { detail: tab }));
+          }}>
           <svg viewBox="0 0 24 24" aria-hidden="true">{paths[index]}</svg>
-          <span>{tabLabels[tab] ? t(tabLabels[tab] as Parameters<typeof t>[0]) : (getLocale() === "ar" ? "الصحة" : "Health")}</span>
+          <span>{navLabel(tab)}</span>
         </button>
       ))}
+      </div>
     </nav>
   );
 }
