@@ -2,7 +2,7 @@ import { runCoach } from "../core/coach/rules.ts";
 import { buildDaySummaries, summarizeWeek, toDateKey } from "../core/analytics.ts";
 import type { WeekStats } from "../core/analytics.ts";
 import { store } from "./storage.ts";
-import { medicationSummary } from "./medications.ts";
+import { medicationSummary } from "./med-summary.ts";
 import { getLocale, t } from "./i18n.ts";
 import { exerciseName } from "./exercise-copy.ts";
 import { exportCsv, printReport } from "./report.ts";
@@ -14,7 +14,7 @@ import type { BadgeId } from "../core/streaks.ts";
 let stressVal: number | undefined;
 let moodVal: number | undefined;
 let sleepQualityVal: number | undefined;
-type ProgressActions = {
+export type ProgressActions = {
   backToPicker: () => void;
   startSession: () => Promise<void>;
   endSession: (showSummary: boolean) => void;
