@@ -2,9 +2,10 @@
 // الأرقام والمستشفيات بتتحدد من موقع الجهاز (لو المستخدم وافق)، والخطوات من مصادر موثوقة مكتوبة في data/first-aid.ts.
 import { CASE_BY_ID, EMERGENCY_NUMBERS, FIRST_AID } from "../data/first-aid.ts";
 import type { FirstAidCase } from "../data/first-aid.ts";
-import { mapsLink, nearestHospitals, recordView, searchCases, topCases } from "../core/first-aid.ts";
+import { HOSPITAL_RADIUS_KM, mapsLink, nearestHospitals, recordView, searchCases, topCases } from "../core/first-aid.ts";
 import type { Hospital } from "../core/first-aid.ts";
 import { getLocale } from "./i18n.ts";
+import { nearbyPanel } from "./location.ts";
 import { showToast } from "./ui.ts";
 
 const S = {
@@ -19,10 +20,6 @@ const S = {
   source: ["المصدر", "Source"],
   back: ["رجوع للقائمة", "Back to the list"],
   hospitals: ["مستشفيات قريبة", "Nearby hospitals"],
-  hospitalsHint: ["بنستخدم موقعك عشان نجيب أقرب مستشفيات من OpenStreetMap. الموقع مش بيتخزن.", "We use your location to find nearby hospitals from OpenStreetMap. Your location is not stored."],
-  locating: ["بحدد موقعك…", "Finding your location…"],
-  denied: ["مش قادر أوصل للموقع. افتح الخريطة بنفسك.", "Could not get your location. Open the map yourself."],
-  noHospitals: ["مفيش نتايج قريبة. جرّب تاني بعد شوية.", "No nearby results. Try again in a moment."],
   directions: ["الاتجاهات", "Directions"],
   km: ["كم", "km"],
   top: ["أكتر المواقف اللي فتحتها", "Situations you opened most"],
@@ -97,52 +94,33 @@ function detail(item: FirstAidCase, onBack: () => void, onHospitals: () => void)
   return panel;
 }
 
+function hospitalRow(hospital: Hospital): HTMLElement {
+  const row = el("div", "fa-hospital");
+  const text = el("div");
+  const detail = `${hospital.distanceKm.toFixed(1)} ${tx("km")}${hospital.address ? ` · ${hospital.address}` : ""}`;
+  text.append(el("b", "", hospital.name), el("small", "", detail));
+  const link = el("a", "btn", tx("directions"));
+  link.href = mapsLink(hospital);
+  link.target = "_blank";
+  link.rel = "noopener";
+  row.append(text, link);
+  return row;
+}
+
+// زر الاتصال بالطوارئ بيتحط بره البلوك ده، وعمره ما بيستنى إذن الموقع ولا نتيجة بحث
 function hospitalsPanel(): HTMLElement {
   const panel = el("section", "panel fa-hospitals");
-  panel.append(el("h3", "", tx("hospitals")), el("p", "hint", tx("hospitalsHint")));
-  const status = el("p", "hint", tx("locating"));
-  panel.append(status);
-  const list = el("div", "fa-hospital-list");
-  panel.append(list);
-
-  if (!navigator.geolocation) {
-    status.textContent = tx("denied");
-    return panel;
-  }
-  navigator.geolocation.getCurrentPosition(
-    async (position) => {
-      try {
-        const hospitals: Hospital[] = await nearestHospitals(position.coords.latitude, position.coords.longitude);
-        status.textContent = "";
-        if (!hospitals.length) {
-          status.textContent = tx("noHospitals");
-          return;
-        }
-        for (const hospital of hospitals) {
-          const row = el("div", "fa-hospital");
-          const text = el("div");
-          text.append(el("b", "", hospital.name), el("small", "", `${hospital.distanceKm.toFixed(1)} ${tx("km")}${hospital.address ? ` · ${hospital.address}` : ""}`));
-          const link = el("a", "btn", tx("directions"));
-          link.href = mapsLink(hospital);
-          link.target = "_blank";
-          link.rel = "noopener";
-          row.append(text, link);
-          list.append(row);
-        }
-      } catch {
-        status.textContent = tx("noHospitals");
-        const fallback = el("a", "btn", tx("directions"));
-        fallback.href = `https://www.google.com/maps/search/hospital/@${position.coords.latitude},${position.coords.longitude},14z`;
-        fallback.target = "_blank";
-        fallback.rel = "noopener";
-        list.append(fallback);
-      }
+  panel.append(el("h3", "", tx("hospitals")));
+  const nearby = nearbyPanel<Hospital>({
+    what: en() ? "hospitals" : "مستشفيات",
+    mapQuery: "hospital",
+    radiusKm: HOSPITAL_RADIUS_KM,
+    search: (from) => nearestHospitals(from, { limit: 6 }),
+    render: (items, list) => {
+      for (const hospital of items) list.append(hospitalRow(hospital));
     },
-    () => {
-      status.textContent = tx("denied");
-    },
-    { timeout: 10_000, maximumAge: 300_000 },
-  );
+  });
+  panel.append(nearby.element);
   return panel;
 }
 
