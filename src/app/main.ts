@@ -1,4 +1,3 @@
-import { renderFoodCard } from "./food.ts";
 import { EXERCISES, getExercise, needsSideView } from "../core/exercises/index.ts";
 import type { ExerciseDef, Landmark } from "../core/exercises/types.ts";
 import { computeMetrics, bodyFraming, viewOrientation } from "../core/pose/angles.ts";
@@ -26,16 +25,14 @@ import { renderFeelingPrompt } from "./feelings.ts";
 import { suggestedExerciseId } from "./daily-plan.ts";
 import { detectWin } from "../core/engagement.ts";
 import { hasSupabaseConfig } from "./cloud-config.ts";
-import { store } from "./storage.ts";
-import { initMedications, renderMedications } from "./medications.ts";
-import { initAssistant } from "./assistant.ts";
-import { initProgress, renderProgress } from "./progress.ts";
+import { ensureSchema, store } from "./storage.ts";
 import type { Settings, FontSize, Theme } from "./storage.ts";
 import { initVoice, unlockAudio, speak, setMuted, canSpeakCurrentLocale, playRecordedCue } from "./voice.ts";
 import { applyLocale, getLocale, t } from "./i18n.ts";
 import { initRoutine } from "./routine.ts";
-import { initHealthHub, renderHealth } from "./health-hub.ts";
 import { initDailyPlan } from "./daily-plan.ts";
+import { tabRenderer, TABS } from "./tabs.ts";
+import type { Tab } from "./tabs.ts";
 
 // MediaPipe
 // الأولوية للنسخة المستضافة محليًا (web/vendor، بتتجهّز بـ `npm run vendor`) عشان التمرين يشتغل offline فعلًا.
@@ -58,6 +55,8 @@ export function nextInferenceDelay(frameDurationMs: number, targetFps = 20): num
   return Math.max(0, 1000 / targetFps - frameDurationMs);
 }
 
+// ترحيل شكل البيانات المحلية قبل أي قراءة
+ensureSchema();
 let settings: Settings = store.getSettings();
 // الإعدادات والواجهة العامة
 function applySettings(): void {
@@ -122,9 +121,7 @@ function initChrome(): void {
   window.addEventListener("healthmate:refresh", () => { settings = store.getSettings(); applySettings(); });
   window.addEventListener("healthmate:navigate", (event) => {
     const tab = (event as CustomEvent<string>).detail;
-    if (["workout", "progress", "food", "medications", "health", "assistant"].includes(tab)) {
-      showTab(tab as "workout" | "progress" | "food" | "medications" | "health" | "assistant");
-    }
+    if (TABS.includes(tab as Tab)) void showTab(tab as Tab);
   });
 }
 
@@ -139,13 +136,25 @@ async function wipeAllData(): Promise<void> {
   location.reload();
 }
 
-function showTab(tab: "workout" | "progress" | "food" | "medications" | "health" | "assistant"): void {
-  for (const name of ["workout", "progress", "food", "medications", "health", "assistant"] as const) $("tab-" + name).hidden = tab !== name;
-  if (tab === "progress") renderProgress();
-  if (tab === "food") renderFoodCard();
-  if (tab === "medications") renderMedications();
-  if (tab === "health") renderHealth();
-  if (tab === "workout" && session) endSession(false); // مغادرة الشاشة توقف الكاميرا
+function progressActions() {
+  return { backToPicker, startSession, endSession, activate, getSession: () => session };
+}
+
+/** بيحوّل التبويب فورًا، وبيحمّل كود التبويب بعدين. لو المستخدم غيّر رأيه قبل ما يتحمّل، مش بنرسم حاجة. */
+async function showTab(tab: Tab): Promise<void> {
+  for (const name of TABS) {
+    const panel = $("tab-" + name);
+    const active = tab === name;
+    panel.hidden = !active;
+    // التابات المقفولة ما تظهرش لقارئ الشاشة وما تتاخدش بالتاب
+    panel.inert = !active;
+  }
+  if (tab === "workout") {
+    if (session) endSession(false); // مغادرة الشاشة توقف الكاميرا
+    return;
+  }
+  const render = await tabRenderer(tab, progressActions());
+  if (!$<HTMLElement>("tab-" + tab).hidden) render();
 }
 
 // اختيار التمرين: فلاتر بالمجموعة العضلية + معلومات تساعد على الاختيار + تمييز التمرين المقترح
@@ -846,14 +855,14 @@ initChrome();
 window.addEventListener("healthmate:start-exercise", (event) => {
   const id = (event as CustomEvent<string>).detail;
   const ex = EXERCISES.find((e) => e.id === id);
-  if (ex) { showTab("workout"); openIntro(ex); }
+  if (ex) { void showTab("workout"); openIntro(ex); }
 });
 // بدء سريع بضغطة واحدة: بيدخل على الجلسة على طول من غير شاشة المقدمة
 window.addEventListener("healthmate:quick-start", (event) => {
   const id = (event as CustomEvent<string>).detail;
   const ex = EXERCISES.find((e) => e.id === id);
   if (!ex) return;
-  showTab("workout");
+  void showTab("workout");
   pendingExercise = ex;
   $("picker").hidden = true;
   $("session").hidden = false;
@@ -873,12 +882,8 @@ window.addEventListener("healthmate:locale", () => {
 });
 renderPicker();
 initDailyPlan();
-initProgress({ backToPicker, startSession, endSession, activate, getSession: () => session });
-initMedications();
 initProfile();
-initAssistant();
 initRoutine();
-initHealthHub();
 // حماية من clickjacking على GitHub Pages (مفيش X-Frame-Options/frame-ancestors هناك): لو الصفحة اتفتحت جوه iframe نخفيها ونطلع منها.
 if (window.top !== window.self) {
   document.documentElement.style.display = "none";
