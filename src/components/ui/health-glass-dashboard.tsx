@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { buildDaySummaries, summarizeWeek } from "../../core/analytics.ts";
 import type { SessionRecord } from "../../core/coach/rules.ts";
 import { getLocale, t } from "../../app/i18n.ts";
-import { medicationSummary as readMedicationSummary } from "../../app/medications.ts";
+import { medicationSummary as readMedicationSummary } from "../../app/med-summary.ts";
 import { normalizeSession } from "../../core/merge.ts";
 
 type Checkin = { weightKg?: number; sleepHours?: number; sleepQuality?: number };
