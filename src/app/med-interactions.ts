@@ -1,5 +1,6 @@
 // واجهة فحص التداخلات الدوائية. الفحص المحلي بيشتغل على طول، والفحص الأونلاين (RxNorm + نشرات FDA)
-// بيحتاج موافقة صريحة لأن أسماء الأدوية بتتبعت لخدمات حكومية أمريكية مجانية (NLM و FDA) — مفيش أي بيانات شخصية بتتبعت.
+// بيحتاج موافقة صريحة لأن أسماء الأدوية بتتبعت لخدمات حكومية أمريكية مجانية (NLM و FDA).
+// اللي بيتبعت: أسماء الأدوية بس، من غير اسم المستخدم ولا أي معرف حساب.
 import { checkLocalPairs, genericName, ingredientsToFetch, mergeFindings, scanLabels, summarizeFindings } from "../core/interactions.ts";
 import type { DrugRef, Finding } from "../core/interactions.ts";
 import { getLocale } from "./i18n.ts";
@@ -17,7 +18,7 @@ const S = {
   title: ["فحص التداخلات الدوائية", "Drug interaction check"],
   intro: ["فحص مبدئي بيقارن أدويتك ببعضها من نشرة الدواء الرسمية. الفحص ده مش تشخيص ومش بديل عن الصيدلي أو الطبيب، وغياب التنبيه مش معناه إن مفيش تداخل.", "An initial check that compares your medicines against the official drug label. It is not a diagnosis and not a substitute for a pharmacist or doctor, and no warning does not prove there is no interaction."],
   askPro: ["لو ظهر أي تداخل، اسأل الصيدلي أو الطبيب قبل ما تاخد الدواين مع بعض، ومتوقفش أو تغيّر جرعة دوا موصوف من نفسك.", "If any interaction shows up, ask your pharmacist or doctor before taking both, and never stop or change a prescribed dose on your own."],
-  consent: ["أوافق إن أسماء أدويتي تتبعت لخدمات طبية مجانية (RxNorm من المكتبة الوطنية الأمريكية للطب، ونشرات FDA) عشان الفحص الأونلاين. مفيش اسمك ولا أي بيانات شخصية بتتبعت.", "I agree my medicine names are sent to free medical services (RxNorm from the U.S. National Library of Medicine, and FDA labels) for the online check. Your name and no personal data are sent."],
+  consent: ["أوافق إن أسماء أدويتي تتبعت لـ RxNorm (المكتبة الوطنية الأمريكية للطب) ولنشرات FDA عن طريق openFDA عشان الفحص الأونلاين. اللي بيتبعت أسماء الأدوية بس، من غير اسمك ولا أي معرف حساب.", "I agree my medicine names are sent to RxNorm (U.S. National Library of Medicine) and FDA labels through openFDA for the online check. Only the medicine names are sent, with no name or account identifier."],
   check: ["افحص التداخلات", "Check interactions"],
   checking: ["بنفحص…", "Checking…"],
   needTwo: ["محتاج دواين على الأقل مسجلين عشان نقدر نقارن.", "You need at least two medications saved to compare."],
@@ -28,6 +29,8 @@ const S = {
   mention: ["مذكور في النشرة", "Mentioned in label"],
   bannerHigh: ["في تداخل محتاج رأي طبيب أو صيدلي قبل ما تاخد الدواين مع بعض.", "One interaction needs a doctor or pharmacist before you take both."],
   bannerModerate: ["في تداخلات محتملة. اسأل الصيدلي أو الطبيب قبل الجمع.", "There are possible interactions. Ask a pharmacist or doctor before combining."],
+  bannerPartial: ["الفحص ناقص: مش كل الأدوية اتراجعت، فمفيش نتيجة نهائية. غياب التنبيه مش معناه إن مفيش تداخل.", "This check is incomplete: not every medicine was reviewed, so there is no final answer. No warning does not mean there is no interaction."],
+  partialNote: ["ناقص {count} اسم من الفحص: الخدمة مرجّعتش نشرة ليهم أو مقدرناش نحدد الاسم. جرّب تاني بعد شوية أو اسأل الصيدلي.", "{count} name(s) were not covered: the service returned no label for them or we could not pin the name down. Try again later or ask a pharmacist."],
   bannerNone: ["مفيش تداخلات معروفة في الفحص المبدئي. ده مش نفي نهائي: اسأل الصيدلي لو في أي شك أو لو بتاخد مكملات وأعشاب.", "No known interactions in this initial check. That is not proof: ask a pharmacist if you have any doubt or take supplements or herbs."],
   fromLabel: ["من نشرة الدواء (FDA)", "From the FDA label"],
   unresolved: ["الأسماء دي مش عرفنا نحددها بدقة: {names}. اكتب الاسم العام بالإنجليزي (مثلًا metformin) للنتيجة الأدق.", "We could not pin down these names: {names}. Type the generic English name (for example metformin) for a better result."],
@@ -36,6 +39,7 @@ const S = {
   checked: ["آخر فحص: {time} · {count} دوا", "Last check: {time} · {count} medicines"],
   localBadge: ["جدول محلي", "Built-in table"],
   onlineBadge: ["فحص أونلاين", "Online check"],
+  onlinePartial: ["فحص أونلاين · تغطية ناقصة", "Online check · partial coverage"],
   noMeds: ["لسه مفيش أدوية مسجلة.", "No medications saved yet."],
   quote: ["من النشرة: ", "From the label: "],
 } as const;
@@ -101,17 +105,23 @@ async function resolveDrug(name: string): Promise<ResolvedDrug> {
   return { ingredients: list, resolved: true };
 }
 
+// openFDA بيرجّع مصفوفة نصوص، ولو رجّع نص مفرد بنتعامل معاه زي ما هو
+function labelText(value: string[] | string | undefined): string {
+  if (Array.isArray(value)) return value.join(" ");
+  return typeof value === "string" ? value : "";
+}
+
 /** قسم التداخلات من نشرة الدواء الرسمية */
 async function fetchLabel(ingredient: string): Promise<string> {
   const cache = readCache<LabelCache>(LABEL_CACHE_KEY);
   const cached = cache[ingredient];
   if (cached && Date.now() - cached.at < CACHE_TTL) return cached.text;
   const query = encodeURIComponent(`openfda.generic_name:"${ingredient}"`);
-  const data = await getJson<{ results?: { drug_interactions?: string[] }[] }>(
+  const data = await getJson<{ results?: { drug_interactions?: string[] | string }[] }>(
     `https://api.fda.gov/drug/label.json?search=${query}&limit=3`,
   );
   const text = (data?.results ?? [])
-    .map((row) => (row.drug_interactions ?? []).join(" "))
+    .map((row) => labelText(row.drug_interactions))
     .find((value) => value.length > 60) ?? "";
   cache[ingredient] = { text: text.slice(0, MAX_LABEL_CHARS), at: Date.now() };
   writeCache(LABEL_CACHE_KEY, cache);
@@ -122,6 +132,10 @@ interface RunState {
   findings: Finding[];
   unresolved: string[];
   online: boolean;
+  /** تغطية الفحص ناقصة: في أدوية أو نشرة مش عرفنا نراجعها */
+  partial: boolean;
+  /** كام اسم فات من الفحص */
+  gap: number;
   at: number;
   count: number;
 }
@@ -166,9 +180,15 @@ function renderResults(host: HTMLElement): void {
   if (!state) return;
 
   const summary = summarizeFindings(state.findings);
+  // التغطية الناقصة حالة مستقلة: ممنوع تظهر كأنها "مفيش تداخلات"
+  const incomplete = !state.online || state.partial;
   const banner = el("p", "module-banner");
-  banner.dataset.level = summary.top ?? "none";
-  banner.textContent = summary.top === "high" ? tx("bannerHigh") : summary.top === "moderate" ? tx("bannerModerate") : tx("bannerNone");
+  banner.dataset.level = summary.top ?? (incomplete ? "partial" : "none");
+  banner.textContent =
+    summary.top === "high" ? tx("bannerHigh")
+      : summary.top === "moderate" ? tx("bannerModerate")
+        : incomplete ? tx("bannerPartial")
+          : tx("bannerNone");
   host.append(banner);
 
   if (state.findings.length) {
@@ -177,11 +197,13 @@ function renderResults(host: HTMLElement): void {
     host.append(list);
   }
 
-  host.append(el("p", "module-note", `${tx(state.online ? "onlineBadge" : "localBadge")} · ${tx("checked", {
+  const badge = state.online ? (state.partial ? "onlinePartial" : "onlineBadge") : "localBadge";
+  host.append(el("p", "module-note", `${tx(badge)} · ${tx("checked", {
     time: new Date(state.at).toLocaleTimeString(getLocale() === "ar" ? "ar-EG" : "en-US", { hour: "2-digit", minute: "2-digit" }),
     count: state.count,
   })}`));
 
+  if (state.partial && state.gap > 0) host.append(el("p", "hint", tx("partialNote", { count: state.gap })));
   if (state.unresolved.length) host.append(el("p", "hint", tx("unresolved", { names: state.unresolved.join(", ") })));
   if (!state.online) host.append(el("p", "hint", tx("localOnly")));
   host.append(el("p", "module-warning", tx("askPro")));
@@ -213,7 +235,8 @@ async function runCheck(status: HTMLElement, host: HTMLElement, button: HTMLButt
     // الفحص المحلي بيشتغل مهما كان، وبيتعرض فوق النتائج الأونلاين
     const localFindings = checkLocalPairs(resolved);
     const labels: Record<string, string> = {};
-    const ingredients = ingredientsToFetch(resolved).slice(0, MAX_LABELS);
+    const wanted = ingredientsToFetch(resolved);
+    const ingredients = wanted.slice(0, MAX_LABELS);
     for (const [index, ingredient] of ingredients.entries()) {
       status.textContent = `${tx("checking")} ${index + 1}/${ingredients.length}`;
       const text = await fetchLabel(ingredient);
@@ -223,10 +246,18 @@ async function runCheck(status: HTMLElement, host: HTMLElement, button: HTMLButt
     const labelFindings = scanLabels(resolved, labels);
     online = ingredients.length > 0 && Object.keys(labels).length > 0;
 
+    // أي نشرة مرجّعتش، أو أي اسم زيادة عن حد الخدمة، أو أي دوا مش عرفنا نحدده
+    // بيخلي التغطية ناقصة، والنتيجة ما تتقريش كأنها كاملة
+    const missingLabels = ingredients.filter((ingredient) => !labels[ingredient]).length;
+    const skipped = wanted.length - ingredients.length;
+    const gap = missingLabels + skipped + unresolved.length;
+    const partial = !online || gap > 0;
+
     const merged = mergeFindings([...localFindings, ...labelFindings]);
-    lastRun = { findings: merged, unresolved, online, at: Date.now(), count: resolved.length };
-  } catch {
-    lastRun = { findings: checkLocalPairs(resolved.length ? resolved : drugRefs()), unresolved, online: false, at: Date.now(), count: refs.length };
+    lastRun = { findings: merged, unresolved, online, partial, gap, at: Date.now(), count: resolved.length };
+  } catch (error) {
+    console.warn("[interactions] online check failed", error);
+    lastRun = { findings: checkLocalPairs(resolved.length ? resolved : drugRefs()), unresolved, online: false, partial: true, gap: refs.length, at: Date.now(), count: refs.length };
     showToast(tx("localOnly"), 6000);
   } finally {
     running = false;
@@ -266,7 +297,7 @@ export function buildInteractionsPanel(): HTMLElement {
   const refs = drugRefs();
   if (refs.length >= 2) {
     const local = checkLocalPairs(refs);
-    lastRun = { findings: local, unresolved: [], online: false, at: Date.now(), count: refs.length };
+    lastRun = { findings: local, unresolved: [], online: false, partial: false, gap: 0, at: Date.now(), count: refs.length };
   }
 
   panel.append(host, consentWrap, button, status);
