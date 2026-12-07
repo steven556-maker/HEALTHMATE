@@ -29,6 +29,11 @@ const S = {
   mention: ["مذكور في النشرة", "Mentioned in label"],
   bannerHigh: ["في تداخل محتاج رأي طبيب أو صيدلي قبل ما تاخد الدواين مع بعض.", "One interaction needs a doctor or pharmacist before you take both."],
   bannerModerate: ["في تداخلات محتملة. اسأل الصيدلي أو الطبيب قبل الجمع.", "There are possible interactions. Ask a pharmacist or doctor before combining."],
+  coverageOnline: ["الفحص أونلاين وكامل: اتراجعت نشرات RxNorm وFDA لكل الأدوية المسجلة.", "Online and complete: RxNorm and FDA labels were checked for every saved medicine."],
+  coveragePartial: ["الفحص أونلاين، بس التغطية ناقصة. النتيجة تحت مش نهائية.", "Online, but coverage is incomplete. The result below is not final."],
+  coverageLocal: ["الفحص من الجدول المحلي بس، من غير أي اتصال بخدمات خارجية.", "Built-in table only, with no call to any outside service."],
+  coverageCached: ["النتيجة دي من نسخة محفوظة على الجهاز من {time}، مش فحص جديد. لو عايز نتيجة محدّثة اضغط افحص تاني وانت متصل بالنت.", "This result comes from a copy saved on your device on {time}; it is not a fresh check. Run it again while connected for an up-to-date result."],
+  cachedNote: ["مفيش اتصال بالخدمات دلوقتي، فبنعرض آخر نشرة محفوظة بدل ما نعرض نتيجة فاضية.", "The services are unreachable right now, so the last saved label is shown instead of an empty result."],
   bannerPartial: ["الفحص ناقص: مش كل الأدوية اتراجعت، فمفيش نتيجة نهائية. غياب التنبيه مش معناه إن مفيش تداخل.", "This check is incomplete: not every medicine was reviewed, so there is no final answer. No warning does not mean there is no interaction."],
   partialNote: ["ناقص {count} اسم من الفحص: الخدمة مرجّعتش نشرة ليهم أو مقدرناش نحدد الاسم. جرّب تاني بعد شوية أو اسأل الصيدلي.", "{count} name(s) were not covered: the service returned no label for them or we could not pin the name down. Try again later or ask a pharmacist."],
   bannerNone: ["مفيش تداخلات معروفة في الفحص المبدئي. ده مش نفي نهائي: اسأل الصيدلي لو في أي شك أو لو بتاخد مكملات وأعشاب.", "No known interactions in this initial check. That is not proof: ask a pharmacist if you have any doubt or take supplements or herbs."],
@@ -76,20 +81,20 @@ async function getJson<T>(url: string): Promise<T | null> {
   } catch { return null; }
 }
 
-interface ResolvedDrug { ingredients: string[]; resolved: boolean }
+interface ResolvedDrug { ingredients: string[]; resolved: boolean; cachedAt: number | null }
 
 /** الاسم اللي كتبه المستخدم → أسماء المواد الفعّالة حسب RxNorm (مع كاش 30 يوم) */
 async function resolveDrug(name: string): Promise<ResolvedDrug> {
   const cache = readCache<DrugCache>(DRUG_CACHE_KEY);
   const key = name.trim().toLowerCase();
   const cached = cache[key];
-  if (cached && Date.now() - cached.at < CACHE_TTL) return { ingredients: cached.ingredients, resolved: true };
+  if (cached && Date.now() - cached.at < CACHE_TTL) return { ingredients: cached.ingredients, resolved: true, cachedAt: cached.at };
   const fallback = genericName(name);
   const ids = await getJson<{ idGroup?: { rxnormId?: string[] } }>(
     `https://rxnav.nlm.nih.gov/REST/rxcui.json?name=${encodeURIComponent(fallback)}&search=2`,
   );
   const rxcui = ids?.idGroup?.rxnormId?.[0];
-  if (!rxcui) return { ingredients: [fallback], resolved: false };
+  if (!rxcui) return { ingredients: [fallback], resolved: false, cachedAt: null };
   const [props, related] = await Promise.all([
     getJson<{ properties?: { name?: string } }>(`https://rxnav.nlm.nih.gov/REST/rxcui/${rxcui}/properties.json`),
     getJson<{ relatedGroup?: { conceptGroup?: { conceptProperties?: { name?: string }[] }[] } }>(
@@ -102,7 +107,7 @@ async function resolveDrug(name: string): Promise<ResolvedDrug> {
   const list = ingredients.length ? ingredients : [(props?.properties?.name ?? fallback).toLowerCase()];
   cache[key] = { ingredients: list, at: Date.now() };
   writeCache(DRUG_CACHE_KEY, cache);
-  return { ingredients: list, resolved: true };
+  return { ingredients: list, resolved: true, cachedAt: null };
 }
 
 // openFDA بيرجّع مصفوفة نصوص، ولو رجّع نص مفرد بنتعامل معاه زي ما هو
@@ -112,10 +117,10 @@ function labelText(value: string[] | string | undefined): string {
 }
 
 /** قسم التداخلات من نشرة الدواء الرسمية */
-async function fetchLabel(ingredient: string): Promise<string> {
+async function fetchLabel(ingredient: string): Promise<{ text: string; cachedAt: number | null }> {
   const cache = readCache<LabelCache>(LABEL_CACHE_KEY);
   const cached = cache[ingredient];
-  if (cached && Date.now() - cached.at < CACHE_TTL) return cached.text;
+  if (cached && Date.now() - cached.at < CACHE_TTL) return { text: cached.text, cachedAt: cached.at };
   const query = encodeURIComponent(`openfda.generic_name:"${ingredient}"`);
   const data = await getJson<{ results?: { drug_interactions?: string[] | string }[] }>(
     `https://api.fda.gov/drug/label.json?search=${query}&limit=3`,
@@ -125,7 +130,7 @@ async function fetchLabel(ingredient: string): Promise<string> {
     .find((value) => value.length > 60) ?? "";
   cache[ingredient] = { text: text.slice(0, MAX_LABEL_CHARS), at: Date.now() };
   writeCache(LABEL_CACHE_KEY, cache);
-  return text.slice(0, MAX_LABEL_CHARS);
+  return { text: text.slice(0, MAX_LABEL_CHARS), cachedAt: null };
 }
 
 interface RunState {
@@ -138,6 +143,8 @@ interface RunState {
   gap: number;
   at: number;
   count: number;
+  /** آخر نشرة/اسم اتقرا من النسخة المحفوظة بدل الشبكة (أو إحنا offline) */
+  cachedAt: number | null;
 }
 
 let lastRun: RunState | null = null;
@@ -179,6 +186,16 @@ function renderResults(host: HTMLElement): void {
   const state = lastRun;
   if (!state) return;
 
+  // حالة التغطية هي أول حاجة بتتقرا، قبل أي استنتاج عن التداخلات
+  const coverage = el("p", "module-coverage");
+  // نتيجة من النسخة المحفوظة مش فحص جديد: لازم تبان كده، مش كأنها أونلاين لايف
+  const fromCache = state.online && state.cachedAt !== null;
+  coverage.dataset.state = fromCache ? "cached" : state.online ? (state.partial ? "partial" : "online") : "local";
+  coverage.textContent = fromCache
+    ? tx("coverageCached", { time: new Date(state.cachedAt as number).toLocaleString(getLocale() === "en" ? "en-GB" : "ar-EG", { dateStyle: "medium", timeStyle: "short" }) })
+    : state.online ? (state.partial ? tx("coveragePartial") : tx("coverageOnline")) : tx("coverageLocal");
+  host.append(coverage);
+
   const summary = summarizeFindings(state.findings);
   // التغطية الناقصة حالة مستقلة: ممنوع تظهر كأنها "مفيش تداخلات"
   const incomplete = !state.online || state.partial;
@@ -205,6 +222,7 @@ function renderResults(host: HTMLElement): void {
 
   if (state.partial && state.gap > 0) host.append(el("p", "hint", tx("partialNote", { count: state.gap })));
   if (state.unresolved.length) host.append(el("p", "hint", tx("unresolved", { names: state.unresolved.join(", ") })));
+  if (fromCache) host.append(el("p", "hint", tx("cachedNote")));
   if (!state.online) host.append(el("p", "hint", tx("localOnly")));
   host.append(el("p", "module-warning", tx("askPro")));
 }
@@ -224,10 +242,14 @@ async function runCheck(status: HTMLElement, host: HTMLElement, button: HTMLButt
   const unresolved: string[] = [];
   const resolved: DrugRef[] = [];
   let online = true;
+  // أقدم نسخة محفوظة اتستخدمت في الفحص ده: بيحدد إزاي نعرض التغطية
+  let cachedAt: number | null = null;
+  const noteCached = (at: number | null): void => { if (at !== null && (cachedAt === null || at < cachedAt)) cachedAt = at; };
   try {
     for (const [index, ref] of refs.entries()) {
       status.textContent = `${tx("checking")} ${index + 1}/${refs.length}`;
       const result = await resolveDrug(ref.name);
+      noteCached(result.cachedAt);
       if (!result.resolved) unresolved.push(ref.name);
       resolved.push({ ...ref, ingredients: result.ingredients });
     }
@@ -239,8 +261,9 @@ async function runCheck(status: HTMLElement, host: HTMLElement, button: HTMLButt
     const ingredients = wanted.slice(0, MAX_LABELS);
     for (const [index, ingredient] of ingredients.entries()) {
       status.textContent = `${tx("checking")} ${index + 1}/${ingredients.length}`;
-      const text = await fetchLabel(ingredient);
-      if (text) labels[ingredient] = text;
+      const label = await fetchLabel(ingredient);
+      if (label.text) labels[ingredient] = label.text;
+      noteCached(label.cachedAt);
       await new Promise((resolve) => setTimeout(resolve, 220)); // رفقًا بحدود الخدمة المجانية
     }
     const labelFindings = scanLabels(resolved, labels);
@@ -254,10 +277,11 @@ async function runCheck(status: HTMLElement, host: HTMLElement, button: HTMLButt
     const partial = !online || gap > 0;
 
     const merged = mergeFindings([...localFindings, ...labelFindings]);
-    lastRun = { findings: merged, unresolved, online, partial, gap, at: Date.now(), count: resolved.length };
+    // لو مفيش نت خالص، أي نتيجة جاية لازم تكون من النسخة المحفوظة حتى لو مفيش طلب اتصل
+    lastRun = { findings: merged, unresolved, online, partial, gap, at: Date.now(), count: resolved.length, cachedAt: navigator.onLine ? cachedAt : (cachedAt ?? Date.now()) };
   } catch (error) {
     console.warn("[interactions] online check failed", error);
-    lastRun = { findings: checkLocalPairs(resolved.length ? resolved : drugRefs()), unresolved, online: false, partial: true, gap: refs.length, at: Date.now(), count: refs.length };
+    lastRun = { findings: checkLocalPairs(resolved.length ? resolved : drugRefs()), unresolved, online: false, partial: true, gap: refs.length, at: Date.now(), count: refs.length, cachedAt: null };
     showToast(tx("localOnly"), 6000);
   } finally {
     running = false;
@@ -297,7 +321,7 @@ export function buildInteractionsPanel(): HTMLElement {
   const refs = drugRefs();
   if (refs.length >= 2) {
     const local = checkLocalPairs(refs);
-    lastRun = { findings: local, unresolved: [], online: false, partial: false, gap: 0, at: Date.now(), count: refs.length };
+    lastRun = { findings: local, unresolved: [], online: false, partial: false, gap: 0, at: Date.now(), count: refs.length, cachedAt: null };
   }
 
   panel.append(host, consentWrap, button, status);
