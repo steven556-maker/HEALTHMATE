@@ -105,6 +105,13 @@ function buildSummary(): Record<string, number> | undefined {
   return summary;
 }
 
+/** اللي بيطلع بره الجهاز: رسايل المحادثة (نص ودور بس) + الملخص لو الموافقة شغالة. أي حقل تاني ممنوع يتضاف هنا. */
+function buildPayload(history: ChatItem[]): string {
+  const messages = history.slice(-20).map((item) => ({ role: item.role, content: item.content }));
+  const summary = buildSummary();
+  return JSON.stringify(summary ? { locale: getLocale(), messages, summary } : { locale: getLocale(), messages });
+}
+
 const RETRY_DELAYS_MS = [250, 600, 1200];
 const TRANSIENT_STATUS = new Set([502, 503, 504]);
 /** لو الشبكة اتقطعت لحظة أو الـ Worker رجّع 502/503/504 بنعيد بسرعة (حتى 4 محاولات) قبل ما نعرض أي رسالة. الأخطاء التانية (401/429/500...) مبتتعادش. */
@@ -165,10 +172,9 @@ async function sendChat(): Promise<void> {
   try {
     const token = await accessToken();
     if (!token) { saveChat([...chatHistory(), { role: "assistant", content: t("assistantNeedsSignIn") }]); return; }
-    const payload = { locale: getLocale(), messages: history.slice(-20), summary: buildSummary() };
     const base = ASSISTANT_URL.replace(/\/$/, "");
     const endpoint = /\/api\/chat$/.test(base) ? base : `${base}/api/chat`;
-    const result = await getAssistantReply(content, endpoint, token, JSON.stringify(payload), getLocale(), attemptOnce);
+    const result = await getAssistantReply(content, endpoint, token, buildPayload(history), getLocale(), attemptOnce);
     if ("notice" in result) saveChat([...chatHistory(), { role: "assistant", content: t(result.notice) }]);
     else saveChat([...chatHistory(), { role: "assistant", content: result.text, source: result.source }]);
   } catch (error) {
