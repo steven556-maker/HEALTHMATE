@@ -1,9 +1,10 @@
 // دليل الإسعافات الأولية: مواقف شائعة، خطوات قصيرة، ومتى تتصل بالطوارئ فورًا.
 //
 // المصادر (إرشادات إسعافات أولية عامة، مش بروتوكول علاج):
-//  - MedlinePlus (المكتبة الوطنية للطب الأمريكية): https://medlineplus.gov/firstaid.html
-//  - الصليب الأحمر الأمريكي: https://www.redcross.org/take-a-class/first-aid
-//  - منظمة الصحة العالمية (إسعافات أولية مجتمعية): https://www.who.int/publications/i/item/9789241548373
+//  - MedlinePlus (المكتبة الوطنية للطب الأمريكية): كل موقف مربوط بمقاله المباشر تحت
+//  - IFRC (الاتحاد الدولي للصليب الأحمر): إرشادات الإسعافات الأولية 2025
+//    https://www.ifrc.org/document/ifrc-international-first-aid-resuscitation-and-education-guidelines-2025
+//  - الصليب الأحمر الأمريكي (مرجع عام): https://www.redcross.org/take-a-class/first-aid
 //
 // كل موقف فيه "علامات خطر" معناها: اتصل بالطوارئ فورًا. الخطوات للبالغين،
 // ولو الحالة طفل أو رضيع فيه ملاحظة مخصوصة في نفس الموقف.
@@ -17,12 +18,13 @@ export interface FirstAidCase {
   /** علامات الخطر: لو موجودة، اتصل بالطوارئ فورًا */
   redFlags: FirstAidStep[];
   steps: FirstAidStep[];
+  /** اسم المصدر اللي بيتعرض للمستخدم */
   source: string;
+  /** لينك المقال نفسه */
+  sourceUrl: string;
+  /** تاريخ آخر مراجعة عند المصدر (ISO) لو متاح */
+  sourceReviewed?: string;
 }
-
-const MP = "MedlinePlus · First aid";
-const RC = "American Red Cross · First aid";
-const WHO = "WHO · Community first aid";
 
 export const FIRST_AID: FirstAidCase[] = [
   {
@@ -39,7 +41,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "لف رباط ضاغط فوق الشاش، بس مش لدرجة تقطع الدورة (لو الصوابع بردت أو ازرقت خففه).", en: "Wrap a bandage firmly over the dressing, but not so tight it cuts circulation (loosen if fingers turn cold or blue)." },
       { ar: "غطّيه ودفّيه، وراقب التنفس لحد ما الإسعاف يوصل.", en: "Cover and keep the person warm, and watch their breathing until help arrives." },
     ],
-    source: MP,
+    source: "MedlinePlus · Bleeding",
+    sourceUrl: "https://medlineplus.gov/ency/article/000045.htm",
+    sourceReviewed: "2025-10-14",
   },
   {
     id: "burns", ar: "حروق", en: "Burns",
@@ -55,7 +59,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "غطّي الحرقتين بغلاف بلاستيك نضيف أو قماش نضيف مش وبر.", en: "Cover the burn loosely with clean cling film or a clean non-fluffy cloth." },
       { ar: "متفتحش الفقاعات، وادّي مسكن لو الشخص قادر يبلع.", en: "Do not pop blisters, and give a painkiller if the person can swallow." },
     ],
-    source: RC,
+    source: "MedlinePlus · Burns",
+    sourceUrl: "https://medlineplus.gov/ency/article/000030.htm",
+    sourceReviewed: "2026-04-09",
   },
   {
     id: "choking-adult", ar: "غصة / اختناق (بالغ)", en: "Choking (adult)",
@@ -71,7 +77,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "لو فقد الوعي: نزّله على الأرض وابدأ إنعاش قلبي فورًا.", en: "If they become unconscious: lower them to the floor and start CPR immediately." },
       { ar: "بعد ما تخرج الحاجة، لازم يروح يستشير طبيب لأن الضغطات ممكن تأذي.", en: "After the object comes out, they should still see a doctor because thrusts can cause injury." },
     ],
-    source: RC,
+    source: "MedlinePlus · Choking (adult or child over 1 year)",
+    sourceUrl: "https://medlineplus.gov/ency/article/000049.htm",
+    sourceReviewed: "2026-02-10",
   },
   {
     id: "cpr-adult", ar: "إنعاش قلبي (بالغ)", en: "CPR (adult)",
@@ -87,7 +95,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "كمّل لحد ما الإسعاف يوصل أو الشخص يستجيب أو تتعب. بدّل مع حد تاني كل دقيقتين.", en: "Continue until help arrives, the person responds, or you are exhausted. Swap with someone every 2 minutes." },
       { ar: "لو الجهاز (AED) وصل، شغّله وامشي على تعليماته الصوتية.", en: "If an AED arrives, turn it on and follow its spoken prompts." },
     ],
-    source: RC,
+    source: "MedlinePlus · CPR",
+    sourceUrl: "https://medlineplus.gov/ency/article/000010.htm",
+    sourceReviewed: "2026-02-10",
   },
   {
     id: "choking-infant", ar: "غصة (رضيع)", en: "Choking (infant)",
@@ -101,7 +111,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "اقلبه على ظهره وادّي 5 ضغطات على الصدر بإصبعين.", en: "Turn them face-up and give 5 chest thrusts with two fingers." },
       { ar: "كرر 5 و5 لحد ما الحاجة تخرج أو يوصل الإسعاف. متحاولش تطلّعها بصوابعك لو مش شايفها.", en: "Alternate 5 and 5 until the object clears or help arrives. Do not blind-sweep with your fingers." },
     ],
-    source: RC,
+    source: "MedlinePlus · Choking (infant under 1 year)",
+    sourceUrl: "https://medlineplus.gov/ency/article/000048.htm",
+    sourceReviewed: "2026-02-10",
   },
   {
     id: "fainting", ar: "إغماء / دوار", en: "Fainting",
@@ -116,7 +128,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "لو رجع للوعي: خليه نايم شوية، وبعدها يقوم بالراحة ويشرب مية.", en: "If they wake: let them stay lying down a while, then sit up slowly and sip water." },
       { ar: "لو مش راجع للوعي بس بيتنفس: حطه في وضع الإفاقة على جنبه وراقبه.", en: "If still unconscious but breathing: put them in the recovery position on their side and monitor." },
     ],
-    source: MP,
+    source: "MedlinePlus · Fainting",
+    sourceUrl: "https://medlineplus.gov/ency/article/003092.htm",
+    sourceReviewed: "2025-05-19",
   },
   {
     id: "nosebleed", ar: "نزيف الأنف", en: "Nosebleed",
@@ -131,7 +145,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "تنفس من بقك، وحط كمادة باردة على الجبهة أو الرقبة.", en: "Breathe through your mouth and put a cold pack on the forehead or neck." },
       { ar: "بعد ما يقف، متبصمش ولا تنفّخ من أنفك ولا تشيل الجلطة لبقية اليوم.", en: "After it stops, do not blow or pick your nose for the rest of the day." },
     ],
-    source: MP,
+    source: "MedlinePlus · Nosebleed",
+    sourceUrl: "https://medlineplus.gov/ency/article/003106.htm",
+    sourceReviewed: "2025-07-28",
   },
   {
     id: "seizure", ar: "تشنجات / صرع", en: "Seizure",
@@ -147,7 +163,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "احسب الوقت من أول التشنج، وفكّ الهدوم الضيقة حوالين الرقبة.", en: "Time the seizure from the start, and loosen anything tight around the neck." },
       { ar: "بعد ما يخلص، حطه على جنبه في وضع الإفاقة وراقب التنفس لحد ما يبقى واعي تمامًا.", en: "When it stops, roll them onto their side in the recovery position and watch breathing until fully awake." },
     ],
-    source: MP,
+    source: "MedlinePlus · Seizures",
+    sourceUrl: "https://medlineplus.gov/ency/article/003200.htm",
+    sourceReviewed: "2025-04-16",
   },
   {
     id: "poisoning", ar: "تسمم", en: "Poisoning",
@@ -162,7 +180,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "لو المادة على الجلد أو العين: اغسل بماء جاري 15-20 دقيقة.", en: "If the substance is on skin or in the eye: rinse with running water for 15-20 minutes." },
       { ar: "لو استنشق غاز أو دخان: طلّعه للهوا النضيف واتصل بالطوارئ.", en: "If fumes were inhaled: move them to fresh air and call emergency services." },
     ],
-    source: WHO,
+    source: "MedlinePlus · Poisoning first aid",
+    sourceUrl: "https://medlineplus.gov/ency/article/007579.htm",
+    sourceReviewed: "2025-01-08",
   },
   {
     id: "snake-bite", ar: "لدغة ثعبان", en: "Snake bite",
@@ -177,7 +197,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "متعملش شق ولا تحاول تمص السم، ومتحطش تلج.", en: "Do not cut the wound, try to suck out venom, or apply ice." },
       { ar: "روح أقرب مستشفى فيه أمصال فورًا، ولو ممكن خد صورة للثعبان من بعيد.", en: "Get to the nearest hospital with antivenom immediately; photograph the snake from a distance if safe." },
     ],
-    source: WHO,
+    source: "MedlinePlus · Snake bites",
+    sourceUrl: "https://medlineplus.gov/ency/article/000031.htm",
+    sourceReviewed: "2025-10-14",
   },
   {
     id: "scorpion-sting", ar: "لدغة عقرب", en: "Scorpion sting",
@@ -191,7 +213,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "ادّي مسكن حسب التعليمات، وارفع العضو المصاب.", en: "Give a painkiller as directed and keep the limb raised." },
       { ar: "لو الأعراض زادت أو الشخص طفل/مسن: روح المستشفى فورًا.", en: "If symptoms worsen, or the person is a child or older adult: go to hospital right away." },
     ],
-    source: WHO,
+    source: "MedlinePlus · Scorpions",
+    sourceUrl: "https://medlineplus.gov/ency/article/002850.htm",
+    sourceReviewed: "2025-07-01",
   },
   {
     id: "allergic-reaction", ar: "حساسية شديدة / لسعة", en: "Severe allergy / sting",
@@ -206,7 +230,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "لو التنفس وقف، ابدأ إنعاش قلبي.", en: "If breathing stops, start CPR." },
       { ar: "لللسعة العادية: شيل الإبرة بظهر ظفرك، اغسل، وحط كمادة باردة.", en: "For an ordinary sting: scrape out the stinger, wash, and apply a cold pack." },
     ],
-    source: RC,
+    source: "MedlinePlus · Anaphylaxis",
+    sourceUrl: "https://medlineplus.gov/ency/article/000844.htm",
+    sourceReviewed: "2026-01-20",
   },
   {
     id: "sprain", ar: "التواء / شد عضلي", en: "Sprain / strain",
@@ -220,7 +246,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "ضغط: رباط مرن مش محكم، وارفع العضو أعلى من القلب.", en: "Compress with an elastic bandage (not tight) and elevate above heart level." },
       { ar: "لو الألم أو التورم شديد أو ما تحسنش في يومين، اعرض على طبيب.", en: "If pain or swelling is severe or not improving in two days, see a doctor." },
     ],
-    source: MP,
+    source: "MedlinePlus · Sprains",
+    sourceUrl: "https://medlineplus.gov/ency/article/000041.htm",
+    sourceReviewed: "2025-04-01",
   },
   {
     id: "fracture", ar: "كسر مشتبه", en: "Suspected fracture",
@@ -235,7 +263,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "حط تلج ملفوف في قماش فوق الجبيرة لتخفيف الألم والتورم.", en: "Put a wrapped cold pack over the splint to reduce pain and swelling." },
       { ar: "لو الكسر في الرجل أو الحوض، متحركش الشخص واستنى الإسعاف.", en: "For a leg or pelvic fracture, do not move the person; wait for the ambulance." },
     ],
-    source: RC,
+    source: "MedlinePlus · Broken bone",
+    sourceUrl: "https://medlineplus.gov/ency/article/000001.htm",
+    sourceReviewed: "2026-01-14",
   },
   {
     id: "chest-pain", ar: "ألم في الصدر", en: "Chest pain",
@@ -249,7 +279,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "لو عنده دوا للقلب موصوف له (زي حبة تحت اللسان)، ساعده ياخده.", en: "If they have prescribed heart medicine (such as a tablet under the tongue), help them take it." },
       { ar: "لو فقد الوعي ووقف التنفس، ابدأ إنعاش قلبي فورًا.", en: "If they become unresponsive and stop breathing, start CPR immediately." },
     ],
-    source: MP,
+    source: "MedlinePlus · Heart attack first aid",
+    sourceUrl: "https://medlineplus.gov/ency/article/000063.htm",
+    sourceReviewed: "2024-10-07",
   },
   {
     id: "low-sugar", ar: "هبوط السكر", en: "Low blood sugar",
@@ -263,7 +295,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "بعد ما يتحسن، ادّيه أكل فيه نشويات عشان ما يهبطش تاني.", en: "Once better, give a starchy snack so it does not drop again." },
       { ar: "لو مش واعي: متحطش حاجة في بقّه، حطه على جنبه واتصل بالطوارئ.", en: "If unconscious: put nothing in the mouth, roll them on their side and call emergency services." },
     ],
-    source: MP,
+    source: "MedlinePlus · Low blood sugar self-care",
+    sourceUrl: "https://medlineplus.gov/ency/article/000085.htm",
+    sourceReviewed: "2025-07-25",
   },
   {
     id: "asthma", ar: "نوبة ربو / ضيق نفس", en: "Asthma attack",
@@ -277,7 +311,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "لو ما تحسنش بعد 10 دقايق أو زاد التعب، اتصل بالطوارئ.", en: "If no improvement after 10 minutes or they worsen, call emergency services." },
       { ar: "طمّنه وخلّيه يتنفس ببطء من أنفه، وابعد أي حاجة بتضايقه (دخان، عطر).", en: "Reassure them, encourage slow nose breathing, and remove triggers (smoke, perfume)." },
     ],
-    source: MP,
+    source: "MedlinePlus · Breathing difficulties first aid",
+    sourceUrl: "https://medlineplus.gov/ency/article/000007.htm",
+    sourceReviewed: "2025-01-08",
   },
   {
     id: "heat-stroke", ar: "ضربة شمس / إنهاك حراري", en: "Heat stroke / heat exhaustion",
@@ -291,7 +327,9 @@ export const FIRST_AID: FirstAidCase[] = [
       { ar: "لو واعي: مية بشويش مع رشة ملح/أملاح تعويض.", en: "If conscious: sip water, with an oral rehydration solution if available." },
       { ar: "متكملش مجهود في نفس اليوم، ولو الأعراض ما راحتش في 30 دقيقة اطلب مساعدة.", en: "No more exertion that day, and seek help if symptoms do not ease within 30 minutes." },
     ],
-    source: WHO,
+    source: "MedlinePlus · Heat emergencies",
+    sourceUrl: "https://medlineplus.gov/ency/article/000056.htm",
+    sourceReviewed: "2025-10-14",
   },
 ];
 
