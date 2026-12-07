@@ -1,5 +1,5 @@
 import {
-  addStock, daysLeft, editMedication, dosesForDay, isLowStock, medicationSummary as summarize, newMedication,
+  addStock, daysLeft, editMedication, dosesForDay, isLowStock, newMedication,
   parseTimes, removeMedication, stockOf, toggleDoseStatus,
 } from "../core/medications.ts";
 import type { Medication } from "../core/medications.ts";
@@ -71,9 +71,7 @@ function renderMedExtras(): void {
   if (interactions) interactions.replaceChildren(buildInteractionsPanel());
 }
 
-export function medicationSummary(): Record<string, { taken: number; total: number }> {
-  return summarize(readMedications(), new Date(), 30);
-}
+export { medicationSummary } from "./med-summary.ts";
 
 function initMedications(): void {
   $("btn-add-med").onclick = () => {
