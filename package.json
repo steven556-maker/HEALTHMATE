@@ -8,7 +8,7 @@
     "vendor": "node scripts/vendor-mediapipe.mjs",
     "predev": "npm run vendor",
     "prebuild": "npm run vendor",
-    "build": "npm run typecheck && vite build",
+    "build": "npm run typecheck && vite build && node scripts/budget.mjs",
     "test": "node --import tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
@@ -17,7 +17,8 @@
     "check:env": "node scripts/check-build-env.mjs --dotenv .env",
     "dev": "vite --host 0.0.0.0",
     "serve": "vite --host 0.0.0.0",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "budget": "node scripts/budget.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.14",
