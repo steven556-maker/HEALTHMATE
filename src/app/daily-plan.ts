@@ -6,7 +6,7 @@ import { dosesForDay } from "../core/medications.ts";
 import { getLocale } from "./i18n.ts";
 import { store } from "./storage.ts";
 import { readMedications } from "./med-store.ts";
-import { readMeals, totalSince } from "./food.ts";
+import { readMeals, totalSince } from "./meal-store.ts";
 import { exerciseName } from "./exercise-copy.ts";
 import { activeDayStreak, daysSinceLastSession, quickStartExerciseId } from "../core/engagement.ts";
 
