@@ -20,6 +20,9 @@ const S = {
   readingHint: ["القراءة بتحصل على جهازك. الصورة مش بتطلع منه.", "Reading happens on your device. The photo never leaves it."],
   ocrFail: ["مش قادر أقرا الصورة. جرّب صورة أوضح أو الصق النص.", "Could not read the photo. Try a clearer image or paste the text."],
   nothing: ["مفيش أرقام واضحة في النص.", "No clear numbers in that text."],
+  needsReview: ["مراجعة", "Check"],
+  confirmUncertain: ["راجعت {count} سطر معلّم واتأكدت إنهم مطابقين للتقرير.", "I checked the {count} flagged line(s) against the report."],
+  confirmFirst: ["لازم تأكد إنك راجعت الأسطر المعلّمة الأول.", "Confirm you checked the flagged lines first."],
   review: ["راجع الأرقام قبل الحفظ", "Check the numbers before saving"],
   reviewHint: ["القراءة الآلية ممكن تغلط. صحّح أي خانة غلط.", "Automatic reading can be wrong. Fix any field that looks off."],
   name: ["التحليل", "Test"],
@@ -52,7 +55,8 @@ const S = {
 } as const;
 
 const en = (): 0 | 1 => (getLocale() === "en" ? 1 : 0);
-const tx = (key: keyof typeof S): string => S[key][en()];
+const tx = (key: keyof typeof S, values: Record<string, string | number> = {}): string =>
+  S[key][en()].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ""));
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -138,10 +142,23 @@ function rowCard(row: LabRow): HTMLElement {
   const test = testOf(row);
   head.append(el("b", "", test ? (en() ? test.en : test.ar) : row.name));
   head.append(el("span", "labs-flag", flagText(row.flag)));
+  if (row.confidence === "low") head.append(el("span", "labs-confidence", tx("needsReview")));
   card.append(head);
   const range = row.low !== null && row.high !== null ? `${row.low} - ${row.high}` : row.high !== null ? `< ${row.high}` : row.low !== null ? `> ${row.low}` : "—";
-  card.append(el("p", "labs-value", `${row.value ?? "—"} ${row.unit} · ${tx("range")} ${range}`));
+  const value = el("p", "labs-value");
+  const amount = el("b", "", `${row.value ?? "—"} ${row.unit}`);
+  amount.setAttribute("dir", "ltr"); // الأرقام والوحدة تتقرا من الشمال لليمين حتى في واجهة عربي
+  const rangeBox = el("span", "labs-range", `${tx("range")}: `);
+  const rangeText = el("span", "", range);
+  rangeText.setAttribute("dir", "ltr");
+  rangeBox.append(rangeText);
+  value.append(amount, rangeBox);
+  card.append(value);
   if (test) card.append(el("p", "hint", test.about[en()]));
+  // السطر الأصلي زي ما اتقرا، عشان أي قراءة غلط تبان
+  const raw = el("small", "labs-raw", row.raw);
+  raw.setAttribute("dir", "auto");
+  card.append(raw);
   return card;
 }
 
@@ -217,6 +234,18 @@ function reviewForm(rows: LabRow[], onSave: (date: string, rows: LabRow[]) => vo
     inputs.push({ name, value, unit, low, high });
   }
   form.append(table);
+
+  // أي سطر ثقته منخفضة لازم المستخدم يأكد إنه شافه قبل الحفظ
+  const uncertain = rows.filter((row) => row.confidence === "low").length;
+  let confirmed: HTMLInputElement | null = null;
+  if (uncertain > 0) {
+    const confirmRow = el("label", "cloud-consent");
+    confirmed = el("input");
+    confirmed.type = "checkbox";
+    confirmRow.append(confirmed, el("span", "", tx("confirmUncertain", { count: uncertain })));
+    form.append(confirmRow);
+  }
+
   const date = el("input");
   date.type = "date";
   date.value = new Date().toISOString().slice(0, 10);
@@ -226,6 +255,7 @@ function reviewForm(rows: LabRow[], onSave: (date: string, rows: LabRow[]) => vo
   const save = el("button", "btn primary", tx("save"));
   save.type = "button";
   save.onclick = () => {
+    if (confirmed && !confirmed.checked) { showToast(tx("confirmFirst")); return; }
     const cleaned: LabRow[] = [];
     inputs.forEach((input, index) => {
       const source = rows[index];
@@ -241,6 +271,8 @@ function reviewForm(rows: LabRow[], onSave: (date: string, rows: LabRow[]) => vo
         low: Number.isFinite(lowValue) && input.low.value.trim() !== "" ? lowValue : null,
         high: Number.isFinite(highValue) && input.high.value.trim() !== "" ? highValue : null,
         flag: "unknown",
+        // المدى اللي المستخدم بيكتبه بنفسه بيعلي الثقة، ومفيش هنا أي استنتاج تلقائي
+        confidence: source.confidence === "high" || (source.testId !== null && (input.low.value.trim() !== "" || input.high.value.trim() !== "")) ? "high" : "low",
         raw: source.raw,
       });
     });
