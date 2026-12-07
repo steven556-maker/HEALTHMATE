@@ -27,7 +27,7 @@
 <div id="welcome" class="modal" hidden>
   <section class="sheet">
     <p class="eyebrow">HEALTHMATE</p>
-    <h1 data-i18n="welcomeTitle">تمرّن في البيت بثقة</h1>
+    <h2 data-i18n="welcomeTitle">تمرّن في البيت بثقة</h2>
     <p data-i18n="welcomeIntro">يساعدك HEALTHMATE على متابعة وضعية التمرين وتقدمك اليومي من مكان واحد.</p>
     <h2 class="welcome-features-title" data-i18n="workoutBenefits">ماذا ستحصل عليه في تمرينك؟</h2>
     <ul class="welcome-features">
@@ -81,7 +81,7 @@
 </header>
 
 <main id="main-content" tabindex="-1">
-  <section id="tab-workout" class="tab">
+  <section id="tab-workout" class="tab" role="tabpanel" aria-labelledby="nav-workout">
     <div id="picker">
       <div class="section-heading picker-heading"><h1 data-i18n="chooseWorkout">اختر تمرينك</h1></div>
       <div id="exercise-filters" class="exercise-filters"></div>
@@ -135,7 +135,7 @@
     </div>
   </section>
 
-  <section id="tab-progress" class="tab" hidden>
+  <section id="tab-progress" class="tab" role="tabpanel" aria-labelledby="nav-progress" hidden>
     <section class="panel"><div id="health-progress-root"></div><button id="btn-share" class="btn" data-i18n="shareReport">مشاركة التقرير</button><div class="actions"><button id="btn-export-csv" class="btn" data-i18n="exportCsv">تصدير CSV</button><button id="btn-print-report" class="btn" data-i18n="printReport">طباعة / حفظ PDF</button></div></section>
     <section class="panel" id="streak-panel">
       <h2 data-i18n="streakTitle">الاستمرار</h2>
@@ -177,9 +177,9 @@
     <section class="panel"><details class="disclosure"><summary data-i18n="coachSuggestions">اقتراحات المدرب</summary><div class="disclosure-content" id="suggestions"></div></details></section>
   </section>
 
-  <section id="tab-food" class="tab" hidden></section>
-  <section id="tab-medications" class="tab" hidden>
-    <section class="panel"><h1 data-i18n="myMedications">أدويتي</h1><p class="hint"><span id="reminder-status"></span> <button id="btn-enable-reminders" class="btn" type="button" hidden data-i18n="remindersEnable">تفعيل التذكيرات</button></p><p class="hint"><span id="push-status"></span> <button id="btn-toggle-push" class="btn" type="button" hidden></button></p><div id="med-list"></div><button id="btn-share-med-log" class="btn" data-i18n="shareMedicationLog">مشاركة سجل الالتزام</button></section>
+  <section id="tab-food" class="tab" role="tabpanel" aria-labelledby="nav-food" hidden></section>
+  <section id="tab-medications" class="tab" role="tabpanel" aria-labelledby="nav-medications" hidden>
+    <section class="panel"><h2 data-i18n="myMedications">أدويتي</h2><p class="hint"><span id="reminder-status"></span> <button id="btn-enable-reminders" class="btn" type="button" hidden data-i18n="remindersEnable">تفعيل التذكيرات</button></p><p class="hint"><span id="push-status"></span> <button id="btn-toggle-push" class="btn" type="button" hidden></button></p><div id="med-list"></div><button id="btn-share-med-log" class="btn" data-i18n="shareMedicationLog">مشاركة سجل الالتزام</button></section>
     <section class="panel">
       <details class="disclosure">
       <summary data-i18n="addMedication">إضافة دواء</summary>
@@ -196,13 +196,14 @@
     </section>
   </section>
 
-  <section id="tab-health" class="tab" hidden>
+  <section id="tab-health" class="tab" role="tabpanel" aria-labelledby="nav-health" hidden>
     <div id="health-subnav" class="health-subnav" hidden></div>
     <div id="health-body" class="health-section"></div>
   </section>
 
-  <section id="tab-assistant" class="tab" hidden>
-    <section class="panel"><h1 data-i18n="assistantTitle">المساعد الصحي</h1>
+  <section id="tab-assistant" class="tab" role="tabpanel" aria-labelledby="nav-assistant" hidden>
+    <section class="panel"><h2 data-i18n="assistantTitle">المساعد الصحي</h2>
+      <p class="hint assistant-payload" data-i18n="assistantPayloadNote">الرسالة اللي بتكتبها ورسايل المحادثة اللي قبلها بيتبعتوا لخدمة المساعد الخارجية. مفيش أي حاجة تانية من التطبيق بتتبعت (لا أدوية ولا تحاليل ولا وزن) إلا لو فعّلت الموافقة اللي تحت.</p>
       <label class="cloud-consent"><input type="checkbox" id="assistant-consent"><span data-i18n="assistantSummaryConsent">أوافق أن يُرسل مع رسائلي ملخص بسيط لجهة خارجية (عدد جلسات الأسبوع، ونوم ومزاج وإجهاد اليوم). الوزن لا يُرسل أبدًا.</span></label>
       <div id="assistant-status" class="assistant-status-card" data-i18n="assistantDisabled">المساعد غير مفعّل حاليًا. يمكنك استخدام بقية التطبيق.</div><div id="chat-log" class="chat-log" aria-live="polite"></div>
       <label class="field"><span data-i18n="messageLabel">رسالتك</span><textarea id="chat-input" rows="3" maxlength="2000" data-i18n-placeholder="messagePlaceholder" placeholder="اكتب سؤالًا صحيًا عامًا" disabled></textarea></label><button id="btn-send-chat" class="btn primary send-orb" disabled data-i18n-aria-label="send" aria-label="إرسال"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
