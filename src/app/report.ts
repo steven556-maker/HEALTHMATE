@@ -5,7 +5,7 @@ import { getLocale, t } from "./i18n.ts";
 import { exerciseName } from "./exercise-copy.ts";
 import { readMedications } from "./med-store.ts";
 import { readFeelings } from "./feelings.ts";
-import { medicationSummary } from "./medications.ts";
+import { medicationSummary } from "./med-summary.ts";
 import { store } from "./storage.ts";
 import { $, showToast } from "./ui.ts";
 
