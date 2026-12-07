@@ -120,3 +120,76 @@ export function mapLink(coords: Coords | null, query = "hospital"): string {
   if (!coords) return `https://www.google.com/maps/search/${term}`;
   return `https://www.google.com/maps/search/${term}/@${coords.lat},${coords.lon},14z`;
 }
+
+// ---- مزوّد البحث عن الأماكن ----
+// إعداد واحد للتطبيق كله: تغيير PLACES_PROVIDER بيبدّل الخدمة من غير ما نلمس أي شاشة.
+// سياسة Nominatim العامة: طلب واحد لكل عملية يستخدمها المستخدم، مفيش إكمال تلقائي،
+// النتايج بتتكاش، ولازم نعرض نسبة المصدر (attribution) مع لينك.
+
+export interface PlacesProvider {
+  id: string;
+  /** اسم الخدمة اللي بيتقال للمستخدم في سطر الإفصاح */
+  name: string;
+  searchUrl: string;
+  attributionText: string;
+  attributionHref: string;
+}
+
+const PROVIDERS = {
+  nominatim: {
+    id: "nominatim",
+    name: "OpenStreetMap",
+    searchUrl: "https://nominatim.openstreetmap.org/search",
+    attributionText: "© OpenStreetMap contributors",
+    attributionHref: "https://www.openstreetmap.org/copyright",
+  },
+} satisfies Record<string, PlacesProvider>;
+
+/** المزوّد الافتراضي المبني في الكود، وبيستخدم لو ملف الإعداد مش موجود */
+export const PLACES_PROVIDER: keyof typeof PROVIDERS = "nominatim";
+export const places: PlacesProvider = PROVIDERS[PLACES_PROVIDER];
+
+const CONFIG_TIMEOUT = 4_000;
+
+function configUrl(): string {
+  // vite بيبدّل السطر ده وقت البناء بمسار الأساس (github pages: /HEALTHMATE/)
+  try {
+    return `${import.meta.env.BASE_URL}places-provider.json`;
+  } catch {
+    return "/places-provider.json";
+  }
+}
+
+function isProvider(value: unknown): value is PlacesProvider {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.id === "string"
+    && typeof item.name === "string"
+    && typeof item.searchUrl === "string"
+    && /^https?:\/\//.test(item.searchUrl)
+    && typeof item.attributionText === "string"
+    && typeof item.attributionHref === "string";
+}
+
+let configPromise: Promise<PlacesProvider> | null = null;
+
+/**
+ * بيقرا مزوّد البحث من web/places-provider.json مرة واحدة في الجلسة.
+ * الملف بيتبعت مع الموقع، فتغييره بيغيّر الخدمة من غير أي بناء أو تحديث للتطبيق.
+ * لو الملف ناقص أو مش صالح، بيرجع للمزوّد الافتراضي المبني في الكود.
+ */
+export function loadPlaces(): Promise<PlacesProvider> {
+  if (!configPromise) {
+    configPromise = (async () => {
+      try {
+        const response = await fetch(configUrl(), { signal: AbortSignal.timeout(CONFIG_TIMEOUT), headers: { accept: "application/json" } });
+        if (!response.ok) return places;
+        const data: unknown = await response.json();
+        return isProvider(data) ? data : places;
+      } catch {
+        return places;
+      }
+    })();
+  }
+  return configPromise;
+}
