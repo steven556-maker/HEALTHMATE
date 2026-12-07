@@ -52,6 +52,7 @@ const S = {
   reportDays: ["أيام وصلت الأهداف: نوم {sleep} · نشاط {activity} · مياه {water}", "Days hitting targets: sleep {sleep} · activity {activity} · water {water}"],
   copied: ["التقرير اتنسخ.", "Report copied."],
   noData: ["لسه مفيش بيانات كفاية. سجّل يومين تلاتة والتقرير هيبدأ يبان.", "Not enough data yet. Log two or three days and the report appears."],
+  earlyTrend: ["سجّلت {days} من 7 أيام. متوسط النوم {sleep} ساعة، الحركة {activity} دقيقة، المياه {water} لتر. التحليل الكامل بيبدأ بعد {min} أيام.", "You logged {days} of the last 7 days. Average sleep {sleep} h, activity {activity} min, water {water} L. Full analysis starts after {min} days."],
   notMedical: ["اقتراحات عامة للتوعية مش نصيحة طبية، ولو عندك مرض مزمن أو بتاخد دوا اسأل طبيبك قبل ما تغيّر نمط حياتك.", "General awareness suggestions, not medical advice. If you have a chronic condition or take medication, ask your doctor before changing your routine."],
   suggestionsText: {
     sleepLow: ["متوسط نومك أقل من 7 ساعات. جرّب تنام وتصحى في نفس الميعاد كل يوم.", "Your sleep averages under 7 hours. Try the same bedtime and wake time daily."],
@@ -81,10 +82,25 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text 
   return node;
 }
 
+// البيانات جاية من الجهاز، فبناخد الحقول المعروفة بس ونسيب الباقي
+const NUMERIC: (keyof HabitDayLog)[] = ["activityMinutes", "waterMl", "updatedAt"];
+
 function readHabits(): Record<string, HabitDayLog> {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, HabitDayLog>) : {};
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const clean: Record<string, HabitDayLog> = {};
+    for (const [day, entry] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !entry || typeof entry !== "object") continue;
+      const source = entry as Record<string, unknown>;
+      const log: HabitDayLog = {};
+      for (const field of NUMERIC) {
+        const value = source[field];
+        if (typeof value === "number" && Number.isFinite(value)) log[field] = value;
+      }
+      clean[day] = log;
+    }
+    return clean;
   } catch { return {}; }
 }
 
@@ -282,6 +298,17 @@ export function renderHabits(): void {
     csv.onclick = () => downloadCsv(days30);
     actions.append(share, csv);
     panel.append(el("h3", "", tx("report")), actions, el("p", "hint", tx("notMedical")));
+  } else if (stats30.loggedDays > 0) {
+    // أول ما يبقى فيه تسجيل واحد، بنعرض رسم الأسبوع وجملة الاتجاه بدل نص فاضي
+    panel.append(el("h3", "", tx("week")), weekGrid(days7));
+    panel.append(el("p", "hint", tx("earlyTrend", {
+      days: stats7.loggedDays,
+      sleep: stats7.avgSleep === null ? "—" : stats7.avgSleep.toFixed(1),
+      activity: stats7.avgActivity === null ? "—" : Math.round(stats7.avgActivity),
+      water: stats7.avgWater === null ? "—" : (stats7.avgWater / 1000).toFixed(1),
+      min: MIN_DAYS_FOR_REPORT,
+    })));
+    panel.append(el("p", "hint", tx("noData")));
   } else {
     panel.append(el("p", "hint", tx("noData")));
   }
