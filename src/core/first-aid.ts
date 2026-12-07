@@ -1,7 +1,9 @@
 // أدوات الإسعافات الأولية: بحث في المواقف، إحصاء أكتر الحالات اللي بتتفتح، وأقرب مستشفيات.
-// المستشفيات بتتجاب من OpenStreetMap عن طريق photon.komoot.io — من غير مفتاح API.
+// المستشفيات بتتجاب من OpenStreetMap عن طريق Nominatim، من غير مفتاح API.
 import { EMERGENCY_NUMBERS, FIRST_AID } from "../data/first-aid.ts";
 import type { FirstAidCase } from "../data/first-aid.ts";
+import { loadPlaces, withDistance, withinKm } from "./geo.ts";
+import type { Coords } from "./geo.ts";
 
 const normalize = (text: string): string =>
   text
@@ -58,41 +60,112 @@ export function emergencyNumbers(code: string): { ar: string; en: string; number
   return EMERGENCY_NUMBERS.filter((entry) => entry.code === code);
 }
 
-export interface Hospital {
+export interface Hospital extends Coords {
   name: string;
-  lat: number;
-  lon: number;
   distanceKm: number;
   address: string;
 }
 
-function distanceKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const rad = Math.PI / 180;
-  const dLat = (bLat - aLat) * rad;
-  const dLon = (bLon - aLon) * rad;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLon / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+export interface HospitalOptions {
+  limit?: number;
+  /** أقصى مسافة نقبلها بالكيلومتر؛ أي حاجة أبعد بتتشال بدل ما تتعرض كأنها "قريبة" */
+  radiusKm?: number;
 }
 
-/** أقرب المستشفيات حوالين نقطة معينة (OpenStreetMap) */
-export async function nearestHospitals(lat: number, lon: number, limit = 5): Promise<Hospital[]> {
-  // photon بيرفض q فاضي (400)، فلازم كلمة بحث
-  const url = `https://photon.komoot.io/api/?q=hospital&lat=${lat}&lon=${lon}&osm_tag=amenity:hospital&limit=20`;
+/** نص قطر البحث عن مستشفيات: 30 كم حوالين المستخدم */
+export const HOSPITAL_RADIUS_KM = 30;
+
+// كاش النتايج: نفس المكان في خلال 5 دقايق بيرجع من الذاكرة بدل ما نبعت طلب تاني
+const RESULT_CACHE_MS = 5 * 60_000;
+const resultCache = new Map<string, { at: number; hospitals: Hospital[] }>();
+
+// Nominatim بيطلب طلب واحد في الثانية على الأكثر، فبنستنى لو حصل طلبين ورا بعض
+let lastCallAt = 0;
+async function throttle(): Promise<void> {
+  const wait = 1_000 - (Date.now() - lastCallAt);
+  lastCallAt = Date.now();
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+}
+
+interface NominatimPlace {
+  name?: string;
+  display_name?: string;
+  lat?: string;
+  lon?: string;
+  type?: string;
+  address?: Record<string, string>;
+}
+
+// في OSM أحيانًا شارع متوسّم كمستشفى، واسمه بيبدأ بـ "شارع" أو "طريق"
+const STREET_NAME = /^(شارع|طريق|street|road|avenue|st\.?)\s/i;
+
+function placeName(place: NominatimPlace): string {
+  const name = (place.name ?? "").trim();
+  if (name) return name;
+  return (place.display_name ?? "").split(",")[0].trim();
+}
+
+function placeAddress(place: NominatimPlace): string {
+  const address = place.address ?? {};
+  const parts = [
+    address.road ?? address.pedestrian ?? address.street,
+    address.suburb ?? address.neighbourhood ?? address.city_district,
+    address.city ?? address.town ?? address.village ?? address.state,
+  ];
+  return parts.filter((part): part is string => Boolean(part)).join(" · ");
+}
+
+/**
+ * طلب واحد في Nominatim جوه مربع حوالين النقطة (bounded).
+ * مفيش أي حاجة بتتبعت غير الإحداثيات وكلمة البحث وشكل الرد المطلوب.
+ */
+async function searchHospitals(from: Coords, span: number): Promise<Hospital[]> {
+  const { lat, lon } = from;
+  const provider = await loadPlaces();
+  const url =
+    `${provider.searchUrl}?format=jsonv2&addressdetails=1&limit=40&q=hospital` +
+    `&viewbox=${lon - span},${lat + span},${lon + span},${lat - span}&bounded=1`;
+  await throttle();
   const response = await fetch(url, { headers: { accept: "application/json" } });
-  if (!response.ok) throw new Error(`photon ${response.status}`);
-  const data = (await response.json()) as { features?: { properties?: Record<string, unknown>; geometry?: { coordinates?: number[] } }[] };
-  const hospitals: Hospital[] = [];
-  for (const feature of data.features ?? []) {
-    const coordinates = feature.geometry?.coordinates;
-    const properties = feature.properties ?? {};
-    if (!coordinates || coordinates.length < 2) continue;
-    const [lonValue, latValue] = coordinates as [number, number];
-    const name = String(properties.name ?? properties.street ?? "").trim();
-    if (!name) continue;
-    const address = [properties.city, properties.state, properties.country].filter(Boolean).map(String).join(" · ");
-    hospitals.push({ name, lat: latValue, lon: lonValue, distanceKm: distanceKm(lat, lon, latValue, lonValue), address });
+  if (!response.ok) throw new Error(`places ${response.status}`);
+  const data = (await response.json()) as NominatimPlace[];
+  const found: Hospital[] = [];
+  for (const place of data) {
+    // q=hospital بيجيب كمان شوارع اسمها "مستشفى"، فبنقبل المستشفيات بس
+    if (place.type !== "hospital") continue;
+    const placeLat = Number(place.lat);
+    const placeLon = Number(place.lon);
+    if (!Number.isFinite(placeLat) || !Number.isFinite(placeLon)) continue;
+    const name = placeName(place);
+    if (!name || STREET_NAME.test(name)) continue;
+    found.push({ name, lat: placeLat, lon: placeLon, distanceKm: 0, address: placeAddress(place) });
   }
-  return hospitals.sort((a, b) => a.distanceKm - b.distanceKm).slice(0, limit);
+  return found;
+}
+
+/**
+ * أقرب المستشفيات حوالين نقطة معينة (OpenStreetMap/Nominatim).
+ * طلب واحد بس لكل عملية، مربع البحث بيتحدد من النص قطر، والترتيب بالمسافة الحقيقية
+ * (خط مستقيم)، وأي حاجة بره النص قطر بتتشال. photon كان بيرجّع نتايج على بعد آلاف
+ * الكيلومترات ومش بيلاقي القريب في المدن الصغيرة، فسبناه.
+ */
+export async function nearestHospitals(from: Coords, options: HospitalOptions = {}): Promise<Hospital[]> {
+  const { limit = 6, radiusKm = HOSPITAL_RADIUS_KM } = options;
+  const cacheKey = `${from.lat.toFixed(2)},${from.lon.toFixed(2)}|${radiusKm}|${limit}`;
+  const cached = resultCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < RESULT_CACHE_MS) return cached.hospitals;
+
+  const span = Math.min(1.5, radiusKm / 111); // حوالي النص قطر بالدرجات
+  const found = await searchHospitals(from, span);
+
+  const unique = new Map<string, Hospital>();
+  for (const hospital of found) {
+    const key = `${hospital.name}@${hospital.lat.toFixed(3)},${hospital.lon.toFixed(3)}`;
+    if (!unique.has(key)) unique.set(key, hospital);
+  }
+  const hospitals = withinKm(withDistance([...unique.values()], from), radiusKm).slice(0, limit);
+  resultCache.set(cacheKey, { at: Date.now(), hospitals });
+  return hospitals;
 }
 
 export function mapsLink(hospital: Hospital): string {
