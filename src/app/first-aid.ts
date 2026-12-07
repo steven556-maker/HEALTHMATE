@@ -18,6 +18,7 @@ const S = {
   danger: ["علامات خطر — اتصل بالطوارئ فورًا", "Danger signs: call emergency services now"],
   steps: ["الخطوات", "Steps"],
   source: ["المصدر", "Source"],
+  reviewed: ["آخر مراجعة", "Last reviewed"],
   back: ["رجوع للقائمة", "Back to the list"],
   hospitals: ["مستشفيات قريبة", "Nearby hospitals"],
   directions: ["الاتجاهات", "Directions"],
@@ -29,6 +30,13 @@ const S = {
 } as const;
 
 const en = (): 0 | 1 => (getLocale() === "en" ? 1 : 0);
+
+/** تاريخ ISO من المصدر → تاريخ مقروء بلغة الواجهة */
+function reviewed(iso: string): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  if (!year || !month || !day) return iso;
+  return new Date(year, month - 1, day).toLocaleDateString(en() ? "en-GB" : "ar-EG", { year: "numeric", month: "long", day: "numeric" });
+}
 const tx = (key: keyof typeof S): string => S[key][en()];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
@@ -86,11 +94,23 @@ function detail(item: FirstAidCase, onBack: () => void, onHospitals: () => void)
   back.onclick = onBack;
   actions.append(back);
   panel.append(actions);
+  // المصدر بيتعرض كلينك للمقال نفسه + تاريخ آخر مراجعة عند المصدر
   const source = el("p", "hint");
   source.append(document.createTextNode(`${tx("source")}: `));
-  const bdi = el("bdi", "", item.source);
-  source.append(bdi);
+  const sourceLink = el("a", "", item.source);
+  sourceLink.href = item.sourceUrl;
+  sourceLink.target = "_blank";
+  sourceLink.rel = "noopener";
+  sourceLink.dir = "ltr";
+  source.append(sourceLink);
+  if (item.sourceReviewed) source.append(el("span", "", ` · ${tx("reviewed")}: ${reviewed(item.sourceReviewed)}`));
   panel.append(source);
+
+  // زر اتصال عايم: بيفضل في مكانه وانت بتقرا الخطوات، ومختلف عن أي تنقل عادي
+  const floating = el("a", "fa-call-float");
+  floating.href = "tel:123";
+  floating.textContent = tx("callNow");
+  panel.append(floating);
   return panel;
 }
 
