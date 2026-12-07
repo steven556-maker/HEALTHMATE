@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-const BASE = process.env.HEALTHMATE_BASE_URL ?? "https://steven556-maker.github.io/HEALTHMATE/";
+// العنوان بييجي من playwright.config.ts (baseURL)، عشان HEALTHMATE_LOCAL=1 يشغّل الاختبار على dist المحلي
+const BASE = process.env.HEALTHMATE_BASE_URL ?? new URL("../../HEALTHMATE/", process.env.HEALTHMATE_LOCAL === "1" ? "http://127.0.0.1:4173/" : "https://steven556-maker.github.io/").toString();
 const EXERCISE_ASSETS = [
   "squat", "pushup", "plank", "lunge", "glute-bridge", "wall-sit", "sit-to-stand",
   "burpee", "crunch", "high-knees", "jumping-jack", "running", "tricep-dip", "yoga-pose",
