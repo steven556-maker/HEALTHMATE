@@ -18,12 +18,16 @@ export interface LabRow {
   low: number | null;
   high: number | null;
   flag: LabFlag;
+  /** ثقة القراءة: عالية لو عرفنا التحليل وفيه مدى مطبوع، ومنخفضة لو أي حاجة منهم ناقصة */
+  confidence: "high" | "low";
   /** السطر الأصلي، عشان المستخدم يراجع لو القراءة غلط */
   raw: string;
 }
 
 export interface LabReport {
   id: string;
+  /** مصدر النص: صورة اتقرت بـ OCR أو نص ملزوق */
+  source?: "ocr" | "paste";
   /** YYYY-MM-DD */
   date: string;
   title: string;
@@ -61,6 +65,8 @@ function pickValue(text: string): { value: number; index: number; length: number
     const after = text[index + match[0].length] ?? " ";
     // T4 / B12 / T3: رقم ملزوق بحرف قبله ومش متبوع بوحدة → جزء من الاسم
     if (/[a-z\u0600-\u06FF]/i.test(before) && !/[a-z%µμ/]/i.test(after)) continue;
+    // 25-OH / 25(OH)D: الرقم جزء من اسم التحليل، مش القيمة
+    if (/^\s*[-(]\s*[a-z(]/i.test(text.slice(index + match[0].length))) continue;
     const value = Number(match[0]);
     if (!Number.isFinite(value) || value > 1_000_000) continue;
     return { value, index, length: match[0].length };
@@ -74,6 +80,22 @@ function unitAfter(text: string): string {
 }
 
 const HEADER_WORDS = /(reference|result|unit|patient|report|lab|hospital|clinic|date|name|age|sex|sample|page|test\s+result)/i;
+
+// وحدات مكتوبة بشكل مختلف في التقارير → شكل واحد موحّد
+const UNITS: Record<string, string> = {
+  "mg/dl": "mg/dL", "g/dl": "g/dL", "mmol/l": "mmol/L", "umol/l": "µmol/L", "µmol/l": "µmol/L",
+  "u/l": "U/L", "iu/l": "IU/L", "miu/ml": "mIU/mL", "ng/ml": "ng/mL", "pg/ml": "pg/mL",
+  "meq/l": "mEq/L", "fl": "fL", "pg": "pg", "k/ul": "K/µL", "10^3/ul": "10³/µL",
+  "10*3/ul": "10³/µL", "10^3/µl": "10³/µL", "10*3/µl": "10³/µL", "x10^3/ul": "10³/µL",
+  "mil/ul": "10³/µL", "mm/hr": "mm/hr", "sec": "s", "s": "s", "ratio": "ratio",
+};
+
+/** توحيد شكل الوحدة من غير ما نغيّر معناها */
+export function normalizeUnit(unit: string): string {
+  const clean = unit.trim().replace(/\s+/g, "").replace(/[.,;]+$/, "");
+  if (!clean) return "";
+  return UNITS[clean.toLowerCase()] ?? clean;
+}
 
 /** سطر واحد من التقرير → صف تحليل (أو null لو السطر مش نتيجة) */
 export function parseLabLine(rawLine: string): LabRow | null {
@@ -101,6 +123,9 @@ export function parseLabLine(rawLine: string): LabRow | null {
     }
   }
 
+  // لو فيه أكتر من مدى في السطر، بنسيب الأول ونشيل الباقي عشان ما يتقراش كقيمة
+  line = line.replace(RANGE_RE, " ");
+
   // القيمة: أول رقم متبقي بعد شيل المدى
   const picked = pickValue(line);
   if (!picked) return null;
@@ -108,16 +133,19 @@ export function parseLabLine(rawLine: string): LabRow | null {
   if (name.length < 2 || HEADER_WORDS.test(name) || /^\d+$/.test(name)) return null;
 
   const rest = line.slice(picked.index + picked.length);
-  const unit = unitAfter(rest);
+  const unit = normalizeUnit(unitAfter(rest));
   const value = picked.value;
+  const testId = findLabTest(name)?.id ?? null;
   return {
     name,
-    testId: findLabTest(name)?.id ?? null,
+    testId,
     value,
     unit,
     low,
     high,
     flag: flagOf(value, low, high),
+    // التحليل اللي مش عارفينه أو اللي من غير مدى مطبوع لازم يتشاف بعين المستخدم
+    confidence: testId && (low !== null || high !== null) ? "high" : "low",
     raw,
   };
 }
