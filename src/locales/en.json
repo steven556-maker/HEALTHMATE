@@ -485,5 +485,6 @@
   "winPersonalBest": "New personal best! 🏆",
   "winStreak": "{n} days in a row - keep going! 🔥",
   "winFirst": "First time doing this exercise - nice start! 👏",
-  "winDone": "Well done! Today's workout is done ✅"
+  "winDone": "Well done! Today's workout is done ✅",
+  "assistantPayloadNote": "The message you write and the earlier messages in this conversation are sent to the external assistant service. Nothing else from the app is sent (no medications, labs or weight) unless you turn on the consent below."
 }
