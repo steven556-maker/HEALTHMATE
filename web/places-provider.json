@@ -1,0 +1,7 @@
+{
+  "id": "nominatim",
+  "name": "OpenStreetMap",
+  "searchUrl": "https://nominatim.openstreetmap.org/search",
+  "attributionText": "© OpenStreetMap contributors",
+  "attributionHref": "https://www.openstreetmap.org/copyright"
+}
