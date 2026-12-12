@@ -66,22 +66,29 @@ function caseCard(item: FirstAidCase, onOpen: (id: string) => void): HTMLElement
 
 function detail(item: FirstAidCase, onBack: () => void, onHospitals: () => void): HTMLElement {
   recordView(item.id);
-  const panel = el("section", "panel fa-detail");
-  const head = el("div", "fa-detail-head");
-  head.append(el("span", "fa-chip-icon"), el("h3", "", en() ? item.en : item.ar));
+  const panel = el("section", "gb fa-detail");
+  const head = el("div", "gb-row fa-detail-head");
+  const badge = el("span", "gb-ico");
+  badge.dataset.i = "aid";
+  badge.append(el("i"));
+  const headText = el("div");
+  headText.append(el("span", "gb-kicker", tx("title")), el("h3", "gb-title", en() ? item.en : item.ar));
+  head.append(badge, headText);
   panel.append(head);
 
   if (item.redFlags.length) {
-    const danger = el("div", "fa-danger");
+    const danger = el("div", "gb-tile fa-danger");
     danger.append(el("b", "", tx("danger")));
     for (const flag of item.redFlags) danger.append(el("p", "", en() ? flag.en : flag.ar));
     panel.append(danger);
   }
 
-  panel.append(el("h4", "", tx("steps")));
+  const steps = el("div", "gb-tile");
+  steps.append(el("h4", "", tx("steps")));
   const list = el("ol", "fa-steps");
   for (const step of item.steps) list.append(el("li", "", en() ? step.en : step.ar));
-  panel.append(list);
+  steps.append(list);
+  panel.append(steps);
 
   const actions = el("div", "fa-actions");
   actions.append(callButton(tx("callNow"), "123"));
@@ -106,12 +113,16 @@ function detail(item: FirstAidCase, onBack: () => void, onHospitals: () => void)
   if (item.sourceReviewed) source.append(el("span", "", ` · ${tx("reviewed")}: ${reviewed(item.sourceReviewed)}`));
   panel.append(source);
 
-  // زر اتصال عايم: بيفضل في مكانه وانت بتقرا الخطوات، ومختلف عن أي تنقل عادي
-  const floating = el("a", "fa-call-float");
-  floating.href = "tel:123";
-  floating.textContent = tx("callNow");
-  panel.append(floating);
   return panel;
+}
+
+// زر الاتصال العايم: لازم يتعلّق بره البلوكات اللي فيها backdrop-filter،
+// لأن الـ backdrop-filter بيعمل containing block وبيخلي position: fixed يتحرك مع المحتوى
+function callFloat(): HTMLElement {
+  const link = el("a", "fa-call-float");
+  link.href = "tel:123";
+  link.textContent = tx("callNow");
+  return link;
 }
 
 function hospitalRow(hospital: Hospital): HTMLElement {
@@ -175,6 +186,7 @@ export function renderFirstAid(): void {
       else host.append(hospitalsPanel());
     }));
     host.append(panel);
+    host.append(callFloat());
     host.append(el("p", "hint", tx("disclaimer")));
     return;
   }
